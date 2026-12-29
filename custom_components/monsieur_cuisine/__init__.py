@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+from typing import Any
 from urllib.parse import urlparse
 
 import voluptuous as vol
@@ -21,6 +22,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .card import async_ensure_card
 from .const import (
     AI_TIMEOUT,
     ATTR_AI_TASK,
@@ -44,6 +46,7 @@ from .const import (
 )
 from .cookidoo_fetch import cookidoo_headers_for_url
 from .cookidoo_http import ensure_cookidoo_view
+from .manage import register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
@@ -65,6 +68,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Einmalige Einrichtung: Empfangs-Adresse und Anmelde-Hilfsseite."""
     hass.data.setdefault(DOMAIN, {})
     ensure_views(hass)
+    await async_ensure_card(hass)
     return True
 
 SEND_SCHEMA = vol.Schema(
@@ -230,6 +234,17 @@ async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url:
         return None
 
 
+def _account(hass: HomeAssistant) -> dict[str, Any]:
+    """Daten des ersten geladenen Kontos."""
+    # hass.data[DOMAIN] hält neben den Eintrags-Daten (je entry_id) auch eigene
+    # Marker wie DATA_VIEW_REGISTERED, deshalb der Weg über die Einträge.
+    domain_data = hass.data.get(DOMAIN, {})
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is ConfigEntryState.LOADED and entry.entry_id in domain_data:
+            return domain_data[entry.entry_id]
+    raise HomeAssistantError("Monsieur Cuisine ist nicht eingerichtet")
+
+
 def _ai_entities(hass: HomeAssistant, requested: list[str] | None) -> list[str]:
     """KI-Aufgaben aus dem Aufruf, sonst die aus den Optionen."""
     if requested is not None:
@@ -299,15 +314,19 @@ async def _recipe_from_url(hass, session, url: str, headers: dict, ai_entities: 
     raise HomeAssistantError(error)
 
 
-async def _recipe_from_ai(hass: HomeAssistant, entity_id: str, text: str, image: str) -> Recipe:
+async def _ask_ai(hass: HomeAssistant, entity_id: str, task: str, instructions: str) -> Any:
     async with asyncio.timeout(AI_TIMEOUT):
         answer = await hass.services.async_call(
             "ai_task", "generate_data",
-            {"task_name": "Rezept auslesen", "entity_id": entity_id,
-             "instructions": build_instructions(text)},
+            {"task_name": task, "entity_id": entity_id, "instructions": instructions},
             blocking=True, return_response=True,
         )
-    data, warnings = parse_answer((answer or {}).get("data"), text, image)
+    return (answer or {}).get("data")
+
+
+async def _recipe_from_ai(hass: HomeAssistant, entity_id: str, text: str, image: str) -> Recipe:
+    answer = await _ask_ai(hass, entity_id, "Rezept auslesen", build_instructions(text))
+    data, warnings = parse_answer(answer, text, image)
     recipe = from_schema_org(data)
     recipe.warnings = warnings + recipe.warnings
     return recipe
@@ -318,19 +337,8 @@ def _register_services(hass: HomeAssistant) -> None:
         return
 
     async def send_recipe(call: ServiceCall) -> ServiceResponse:
-        # hass.data[DOMAIN] hält neben den Eintrags-Daten (je entry_id) auch
-        # eigene Marker wie DATA_VIEW_REGISTERED (siehe http.ensure_views) im
-        # selben Dict. list(...values())[0] konnte also je nach Einfüge-
-        # reihenfolge diesen Marker statt der Eintrags-Daten treffen.
-        domain_data = hass.data.get(DOMAIN, {})
-        entries = [
-            domain_data[entry.entry_id]
-            for entry in hass.config_entries.async_entries(DOMAIN)
-            if entry.state is ConfigEntryState.LOADED and entry.entry_id in domain_data
-        ]
-        if not entries:
-            raise HomeAssistantError("Monsieur Cuisine ist nicht eingerichtet")
-        client: McClient = entries[0]["client"]
+        account = _account(hass)
+        client: McClient = account["client"]
 
         if url := call.data.get(ATTR_URL):
             session = async_get_clientsession(hass)
@@ -404,8 +412,9 @@ def _register_services(hass: HomeAssistant) -> None:
 
         response.update(recipe_id=result.get("id"), status=result.get("status"))
         hass.bus.async_fire(EVENT_RECIPE_SENT, {"recipe_id": result.get("id"), "title": recipe.title})
-        await entries[0]["coordinator"].async_request_refresh()
+        await account["coordinator"].async_request_refresh()
         return response
 
     hass.services.async_register(DOMAIN, SERVICE_SEND_RECIPE, send_recipe, schema=SEND_SCHEMA,
                                  supports_response=SupportsResponse.OPTIONAL)
+    register_manage_services(hass, _account, _ai_entities, _ask_ai)

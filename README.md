@@ -43,6 +43,7 @@
 | Recipes from **magazine articles** without recipe data (German headings) | ✅ |
 | **Cookidoo** recipes, with your own account and the browser helper | ✅ unofficial, may break |
 | **AI fallback** for unclear pages – any `ai_task` entity, chosen in the integration settings, off by default | ✅ optional |
+| **Manage your recipes**: dashboard card to view, edit, delete, or change them with AI (“for 2 people”) – you confirm every change | ✅ AI optional |
 | **Step translator**: “30 sec/speed 5”, “10 min/100 °C/reverse/speed 1”, “weigh 250 g” → device values | ✅ |
 | Sensor *Own recipes* | ✅ |
 | Diagnostic *Cloud connection* (device currently connected to the cloud) | ✅ |
@@ -73,7 +74,7 @@ Only two Monsieur Cuisine models expose a live status over the cloud and are cov
 | MC2.0 | MC Connect | – not networked |
 | MC1.1 | MC Plus | – not networked |
 
-This integration **only reads** status and account data and writes recipes to your own account. It never sends control commands to the device.
+This integration **only reads** status and account data and creates, changes or deletes recipes in your own account when you ask it to. It never sends control commands to the device.
 
 ## Example
 
@@ -100,6 +101,19 @@ warnings: []
 
 Without `dry_run` the recipe is created in your account – “private” with a picture, otherwise as a **draft** (`recipe_id` in the response).
 With `recipe_id` an existing recipe of yours is overwritten.
+
+## Recipe card
+
+The integration ships a dashboard card. Add it as a manual card (reload the browser once after installing):
+
+```yaml
+type: custom:monsieur-cuisine-recipes-card
+title: My recipes   # optional
+```
+
+It lists your recipes, shows ingredients and steps, and lets you edit or delete them. “Change with AI” uses the AI task from the integration settings: it shows what would change, and nothing is saved until you press *Apply*. The recipe text is sent to that AI, so pick a local model if it should stay at home, and one without tools or device control.
+
+The same functions are available as actions: `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`. Recipes with automatic programs, several serving sizes or videos can be viewed and deleted, but not edited.
 
 ## Translator limitations
 

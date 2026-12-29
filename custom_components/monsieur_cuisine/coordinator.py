@@ -40,14 +40,14 @@ class McCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             devices = await self.client.get_devices()
-            recipes = await self.client.list_own_recipes(size=1)
+            recipes = await self.client.all_own_recipes()
         except McAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except McApiError as err:
             raise UpdateFailed(str(err)) from err
         return {
             "devices": {d.get("id"): d for d in devices},
-            "own_recipes": recipes.get("total", 0),
+            "own_recipes": len(recipes),
         }
 
 

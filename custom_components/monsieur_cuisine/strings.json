@@ -112,6 +112,62 @@
           "description": "Only used when the page has no readable recipe. Several are tried in order. If omitted, the choice in the integration settings applies."
         }
       }
+    },
+    "list_recipes": {
+      "name": "List own recipes",
+      "description": "All your own recipes with ID, title, picture and status."
+    },
+    "get_recipe": {
+      "name": "Read own recipe",
+      "description": "Ingredients, steps and machine settings of a recipe.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "ID of one of your recipes, see “List own recipes”."
+        }
+      }
+    },
+    "update_recipe": {
+      "name": "Change own recipe",
+      "description": "Saves changes to a recipe. Anything you leave out stays as it is, including picture and status.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "ID of one of your recipes, see “List own recipes”."
+        },
+        "recipe": {
+          "name": "Recipe",
+          "description": "Same structure as recipe in “Read own recipe”. Always give lists (groups, steps) in full."
+        }
+      }
+    },
+    "suggest_recipe_change": {
+      "name": "Suggest a change with AI",
+      "description": "Has an AI change the recipe as requested and returns the suggestion. Nothing is saved until “Change own recipe”.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "ID of one of your recipes, see “List own recipes”."
+        },
+        "instruction": {
+          "name": "Request",
+          "description": "What should be changed, e.g. “for 2 people”."
+        },
+        "ai_task": {
+          "name": "AI",
+          "description": "If omitted, the choice in the integration settings applies."
+        }
+      }
+    },
+    "delete_recipe": {
+      "name": "Delete own recipe",
+      "description": "Moves one of your recipes to the trash. It disappears from your account and the machine.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "ID of one of your recipes, see “List own recipes”."
+        }
+      }
     }
   }
 }

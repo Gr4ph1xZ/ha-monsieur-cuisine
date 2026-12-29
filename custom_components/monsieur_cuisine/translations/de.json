@@ -112,6 +112,62 @@
           "description": "Wird nur benutzt, wenn die Seite kein lesbares Rezept enthält. Mehrere werden der Reihe nach versucht. Ohne Angabe gilt die Auswahl in den Einstellungen der Integration."
         }
       }
+    },
+    "list_recipes": {
+      "name": "Eigene Rezepte auflisten",
+      "description": "Alle eigenen Rezepte mit ID, Titel, Bild und Status."
+    },
+    "get_recipe": {
+      "name": "Eigenes Rezept lesen",
+      "description": "Zutaten, Schritte und Maschineneinstellungen eines Rezepts.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "ID eines eigenen Rezepts, siehe „Eigene Rezepte auflisten“."
+        }
+      }
+    },
+    "update_recipe": {
+      "name": "Eigenes Rezept ändern",
+      "description": "Speichert Änderungen an einem Rezept. Nicht genannte Angaben bleiben, Bild und Status ebenfalls.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "ID eines eigenen Rezepts, siehe „Eigene Rezepte auflisten“."
+        },
+        "recipe": {
+          "name": "Rezept",
+          "description": "Aufbau wie bei „Eigenes Rezept lesen“ unter recipe. Listen (groups, steps) immer vollständig angeben."
+        }
+      }
+    },
+    "suggest_recipe_change": {
+      "name": "Änderung per KI vorschlagen",
+      "description": "Lässt eine KI das Rezept nach Wunsch ändern und gibt den Vorschlag zurück. Gespeichert wird erst mit „Eigenes Rezept ändern“.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "ID eines eigenen Rezepts, siehe „Eigene Rezepte auflisten“."
+        },
+        "instruction": {
+          "name": "Wunsch",
+          "description": "Was geändert werden soll, z. B. „für 2 Personen“."
+        },
+        "ai_task": {
+          "name": "KI",
+          "description": "Ohne Angabe gilt die Auswahl in den Einstellungen der Integration."
+        }
+      }
+    },
+    "delete_recipe": {
+      "name": "Eigenes Rezept löschen",
+      "description": "Verschiebt ein eigenes Rezept in den Papierkorb. Es verschwindet aus dem Konto und von der Maschine.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "ID eines eigenen Rezepts, siehe „Eigene Rezepte auflisten“."
+        }
+      }
     }
   }
 }

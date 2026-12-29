@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.9.0] – 2026-12-29
+### Added
+- **Recipe card** `custom:monsieur-cuisine-recipes-card`: view, edit and delete your recipes, or change them with AI after a preview.
+- Actions `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`.
+### Fixed
+- Recipes with a picture but without times were rejected.
+- Overwriting a recipe without a new picture sent the old picture in the wrong format.
+- *Own recipes* no longer counts deleted recipes.
+
 ## [0.8.0] – 2026-12-29
 ### Added
 - **Settings dialog** (gear icon): choose which AI tasks read unclear recipe pages. Off by default.

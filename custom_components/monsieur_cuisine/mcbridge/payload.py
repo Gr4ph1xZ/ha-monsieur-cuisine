@@ -5,6 +5,7 @@ Format verifiziert am 11.10.2026 über die Website
 """
 from __future__ import annotations
 
+from html import unescape
 from typing import Any
 
 from .models import (
@@ -44,6 +45,22 @@ def _step_payload(step: Step) -> dict[str, Any]:
     return out
 
 
+def _image_ref(value: dict[str, Any]) -> dict[str, Any]:
+    """Bild aus einem gelesenen Rezept → Verweis, wie ihn PUT verlangt.
+
+    Beim Lesen kommt ``{"landscapeMedia": {"id": …}}``, geschrieben wird
+    ``{"landscapeMediaId": …}`` (geprüft am 29.12.2026).
+    """
+    if "landscapeMedia" not in value and "portraitMedia" not in value:
+        return value
+    out: dict[str, Any] = {}
+    for side in ("portrait", "landscape"):
+        media = value.get(f"{side}Media") or {}
+        out[f"{side}MediaId"] = media.get("id")
+        out[f"{side}IsAiGenerated"] = bool(media.get("isAiGenerated"))
+    return out
+
+
 def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
                   existing: dict[str, Any] | None = None,
                   details_image: dict[str, Any] | None = None,
@@ -56,12 +73,14 @@ def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
     """
     ss_id = None
     first_group_id = None
+    system_ids: dict[str, Any] = {}
     if existing:
         ss = (existing.get("servingSizes") or [{}])[0]
         ss_id = ss.get("id")
         groups = ss.get("ingredientGroups") or []
         if groups:
             first_group_id = groups[0].get("id")
+        system_ids = {unescape(i.get("name") or ""): i.get("systemIngredientId") for g in groups for i in g.get("ingredients") or []}
 
     groups_payload = []
     for gi, g in enumerate(recipe.groups or [IngredientGroup(name="Zutaten")]):
@@ -72,7 +91,7 @@ def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
             "isDefault": gi == 0,
             "ingredients": [
                 {"id": None, "name": i.name, "amount": str(i.amount or ""), "unit": i.unit or "",
-                 "systemIngredientId": None, "order": n, "ingredientGroupId": gid, "iconUrl": None}
+                 "systemIngredientId": system_ids.get(i.name), "order": n, "ingredientGroupId": gid, "iconUrl": None}
                 for n, i in enumerate(g.ingredients)
             ],
         })
@@ -108,22 +127,27 @@ def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
     if details_image:
         payload["detailsImage"] = details_image
     elif existing and existing.get("detailsImage"):
-        payload["detailsImage"] = existing["detailsImage"]
+        payload["detailsImage"] = _image_ref(existing["detailsImage"])
     if thumbnail:
         payload["thumbnail"] = thumbnail
     elif existing and existing.get("thumbnail"):
-        payload["thumbnail"] = existing["thumbnail"]
+        payload["thumbnail"] = _image_ref(existing["thumbnail"])
     if status == STATUS_PRIVATE and not payload["categoryIds"]:
         payload["categoryIds"] = [DEFAULT_CATEGORY_ID]
+    if status == STATUS_PRIVATE:
+        # "Privat" verlangt beide Zeiten; viele Seiten nennen keine
+        serving["preparationTime"] = max(1, serving["preparationTime"])
+        serving["readyInTime"] = max(serving["preparationTime"], serving["readyInTime"])
     return payload
 
 
 def recipe_from_api(data: dict[str, Any]) -> Recipe:
     """Liest ein eigenes Rezept (GET api/v3/auth/user/recipes/{id}) zurück."""
+    # Die Schnittstelle liefert Sonderzeichen maskiert ("&amp;")
     ss = (data.get("servingSizes") or [{}])[0]
     r = Recipe(
-        title=data.get("title") or data.get("name") or "",
-        description=data.get("description") or "",
+        title=unescape(data.get("title") or data.get("name") or ""),
+        description=unescape(data.get("description") or ""),
         servings=ss.get("amount") or 0,
         serving_unit=ss.get("unit") or "",
         preparation_min=ss.get("preparationTime") or 0,
@@ -134,8 +158,8 @@ def recipe_from_api(data: dict[str, Any]) -> Recipe:
     )
     for g in ss.get("ingredientGroups") or []:
         r.groups.append(IngredientGroup(
-            name=g.get("name") or "",
-            ingredients=[Ingredient(name=i.get("name") or "", amount=str(i.get("amount") or ""), unit=i.get("unit") or "")
+            name=unescape(g.get("name") or ""),
+            ingredients=[Ingredient(name=unescape(i.get("name") or ""), amount=str(i.get("amount") or ""), unit=i.get("unit") or "")
                          for i in g.get("ingredients") or []],
         ))
     for s in ss.get("steps") or []:
@@ -149,5 +173,5 @@ def recipe_from_api(data: dict[str, Any]) -> Recipe:
                 setting = MachineSetting(mode=mode.get("type") or "customized", time_s=ds.get("time") or 0,
                                          speed=ds.get("speed") or 0, temperature=ds.get("temperature") or 0,
                                          clockwise=ds.get("clockwise", True))
-        r.steps.append(Step(title=s.get("title") or "", description=s.get("description") or "", setting=setting))
+        r.steps.append(Step(title=unescape(s.get("title") or ""), description=unescape(s.get("description") or ""), setting=setting))
     return r

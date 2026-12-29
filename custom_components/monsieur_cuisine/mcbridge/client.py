@@ -156,6 +156,24 @@ class McClient:
                   "sortBy[0][direction]": "DESC", "q": query}
         return await self._request("GET", "api/v3/auth/user/recipes", params=params)
 
+    async def all_own_recipes(self) -> list[dict[str, Any]]:
+        """Alle eigenen Rezepte ohne gelöschte.
+
+        ``total`` der Schnittstelle zählt den Papierkorb mit, deshalb wird die
+        Liste selbst gezählt.
+        """
+        out: list[dict[str, Any]] = []
+        for page in range(1, 21):
+            data = await self.list_own_recipes(page=page)
+            out += [r for r in data.get("recipes") or [] if r.get("status") != "trash"]
+            if page >= (data.get("totalPage") or 1):
+                break
+        return out
+
+    async def delete_recipe(self, recipe_id: int) -> None:
+        """Eigenes Rezept in den Papierkorb, so wie es die Website macht."""
+        await self._request("PATCH", f"api/v3/auth/user/recipes/{recipe_id}", json={"status": "trash"})
+
     async def get_recipe(self, recipe_id: int) -> dict[str, Any]:
         """Ein Rezept aus dem Katalog samt Schritten.
 

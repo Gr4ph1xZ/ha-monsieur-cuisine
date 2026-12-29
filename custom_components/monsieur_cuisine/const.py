@@ -38,6 +38,12 @@ LIVE_STALE_AFTER = timedelta(minutes=10)
 LIVE_WATCHDOG = timedelta(minutes=15)
 
 SERVICE_SEND_RECIPE = "send_recipe"
+SERVICE_LIST_RECIPES = "list_recipes"
+SERVICE_GET_RECIPE = "get_recipe"
+SERVICE_UPDATE_RECIPE = "update_recipe"
+SERVICE_SUGGEST_CHANGE = "suggest_recipe_change"
+SERVICE_DELETE_RECIPE = "delete_recipe"
+ATTR_INSTRUCTION = "instruction"
 ATTR_URL = "url"
 ATTR_RECIPE = "recipe"
 ATTR_RECIPE_ID = "recipe_id"
@@ -48,6 +54,11 @@ ATTR_AI_TASK = "ai_task"
 AI_TIMEOUT = 120
 # Dieselbe Auswahl dauerhaft in den Optionen des Eintrags
 CONF_AI_TASK = "ai_task"
+
+# Dashboard-Karte, wird mit der Integration ausgeliefert
+CARD_FILE = "monsieur-cuisine-recipes-card.js"
+CARD_URL = f"/{DOMAIN}/{CARD_FILE}"
+DATA_CARD_REGISTERED = "card_registered"
 
 EVENT_RECIPE_SENT = f"{DOMAIN}_recipe_sent"
 
