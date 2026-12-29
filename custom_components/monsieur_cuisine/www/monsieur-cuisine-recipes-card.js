@@ -11,7 +11,7 @@
     de: {
       title: "Meine Rezepte", search: "Suchen", reload: "Neu laden", empty: "Noch keine Rezepte vorhanden.",
       noHit: "Kein Rezept gefunden.", loading: "Lädt …", draft: "Entwurf", min: "Min.", close: "Schließen", back: "Zurück",
-      ingredients: "Zutaten", steps: "Schritte", edit: "Bearbeiten", ai: "Mit KI ändern", addSet: "Maschinenstufen ergänzen", del: "Löschen",
+      ingredients: "Zutaten", steps: "Schritte", edit: "Bearbeiten", ai: "Mit KI ändern", del: "Löschen",
       wish: "Was soll geändert werden?", wishHint: "z. B. „für 2 Personen“ oder „ohne Nüsse“",
       suggest: "Vorschlag erstellen", thinking: "Die KI arbeitet, das kann eine Minute dauern …",
       proposal: "Diese Änderungen schlägt die KI vor", noChange: "Nichts geändert.", apply: "Übernehmen",
@@ -32,12 +32,23 @@
       speak: "Sprechen", stop: "Fertig", listening: "Ich höre zu … Tippe auf „Fertig“, wenn du alles gesagt hast.",
       hearing: "Aufnahme wird verstanden …", heard: "Bitte kurz prüfen und bei Bedarf verbessern, dann auf „Hinzufügen“ tippen.",
       nothing: "Ich habe nichts verstanden. Bitte noch einmal versuchen.",
+      machine: "Küchenmaschine", classic: "Klassisch", version: "Version",
+      versions: "Zweite Version erstellen", versionsHint: "Dieses Rezept gibt es erst in einer Version.",
+      versionsAgain: "Klassische Version erneuern", outdated: "Die Zutaten wurden geändert, die klassische Version passt vielleicht nicht mehr.",
+      noMachine: "Diese Version benutzt noch keine Waage und keine Stufen.",
+      pictures: "Bilder aus Video", videoLink: "Link zum Video (Instagram, TikTok oder YouTube)", choose: "Bilder wählen",
+      choosing: "Das Video wird geladen und die besten Bilder ausgesucht. Das kann ein paar Minuten dauern …",
+      cover: (yes) => (yes ? "Neues Rezeptbild übernommen." : "Kein besseres Rezeptbild gefunden."),
+      stepPics: (n) => (n ? `${n} Schrittbilder gefunden.` : "Keine passenden Schrittbilder gefunden."),
+      what: "Was brauchst du?", whatHint: "Öl, Salz, Gewürze und kleine Mengen sind nicht vorgemerkt.",
+      all: "Alle", noneSel: "Keine", onList: "steht schon auf der Liste",
+      put: (n) => (n === 1 ? "1 Zutat eintragen" : `${n} Zutaten eintragen`),
       noMic: "Das Mikrofon ist hier nicht verfügbar. Es braucht eine sichere Verbindung (https) oder die Home-Assistant-App und deine Erlaubnis.",
     },
     en: {
       title: "My recipes", search: "Search", reload: "Reload", empty: "No recipes yet.",
       noHit: "No recipe found.", loading: "Loading …", draft: "Draft", min: "min", close: "Close", back: "Back",
-      ingredients: "Ingredients", steps: "Steps", edit: "Edit", ai: "Change with AI", addSet: "Add machine settings", del: "Delete",
+      ingredients: "Ingredients", steps: "Steps", edit: "Edit", ai: "Change with AI", del: "Delete",
       wish: "What should be changed?", wishHint: "e.g. “for 2 people” or “without nuts”",
       suggest: "Create suggestion", thinking: "The AI is working, this can take a minute …",
       proposal: "The AI suggests these changes", noChange: "Nothing changed.", apply: "Apply",
@@ -58,6 +69,17 @@
       speak: "Speak", stop: "Done", listening: "Listening … Tap “Done” when you are finished.",
       hearing: "Understanding the recording …", heard: "Please check and correct if needed, then tap “Add”.",
       nothing: "I did not understand anything. Please try again.",
+      machine: "Machine", classic: "Classic", version: "Version",
+      versions: "Create second version", versionsHint: "This recipe has only one version so far.",
+      versionsAgain: "Renew classic version", outdated: "The ingredients have changed, the classic version may no longer fit.",
+      noMachine: "This version does not use the scale or any speeds yet.",
+      pictures: "Pictures from video", videoLink: "Link to the video (Instagram, TikTok or YouTube)", choose: "Choose pictures",
+      choosing: "Loading the video and choosing the best pictures. This can take a few minutes …",
+      cover: (yes) => (yes ? "New recipe picture set." : "No better recipe picture found."),
+      stepPics: (n) => (n ? `${n} step pictures found.` : "No suitable step pictures found."),
+      what: "What do you need?", whatHint: "Oil, salt, spices and small amounts are not preselected.",
+      all: "All", noneSel: "None", onList: "already on the list",
+      put: (n) => (n === 1 ? "Add 1 ingredient" : `Add ${n} ingredients`),
       noMic: "The microphone is not available here. It needs a secure connection (https) or the Home Assistant app, and your permission.",
     },
   };
@@ -90,7 +112,7 @@
       overflow: auto; overscroll-behavior: contain; background: var(--ha-card-background, var(--card-background-color, #fff));
       background-color: var(--mdc-theme-surface, var(--card-background-color, #fff)); color: var(--primary-text-color); }
     dialog::backdrop { background: rgba(0, 0, 0, .6); }
-    dialog .hero { border-radius: 14px; max-height: 260px; }
+    dialog .hero { width: auto; max-width: 100%; height: auto; max-height: 340px; aspect-ratio: auto; margin: 0 auto; border-radius: 14px; }
     ul, ol { margin: 0; padding-left: 22px; } li { margin: 6px 0; overflow-wrap: anywhere; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: .85rem; background: var(--secondary-background-color); }
     label { display: block; font-size: .85rem; color: var(--secondary-text-color); }
@@ -107,6 +129,15 @@
     .tick input { flex: none; margin: 0; accent-color: var(--primary-color); }
     button.rec { background: var(--error-color); border-color: transparent; color: #fff; }
     .box { padding: 12px; margin-top: 10px; border: 1px solid var(--divider-color); border-radius: 12px; }
+    .tabs { display: flex; gap: 4px; padding: 4px; margin-top: 16px; border-radius: 14px; background: var(--secondary-background-color); }
+    .tabs button { flex: 1; border-color: transparent; background: transparent; }
+    .tabs button[aria-pressed=true] { background: var(--primary-color); color: var(--text-primary-color, #fff); }
+    .steps li { margin: 14px 0; }
+    .steps img { display: block; max-width: 100%; height: auto; max-height: 360px; margin-top: 8px; border-radius: 12px; }
+    .choice { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px; font-size: 1rem;
+      color: var(--primary-text-color); border-bottom: 1px solid var(--divider-color); cursor: pointer; }
+    .choice input { flex: none; margin: 0; accent-color: var(--primary-color); }
+    .choice span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     @media (max-width: 480px) { .ing { grid-template-columns: 56px 68px 1fr 44px; } dialog { padding: 14px; } }`;
 
   // Element bauen; Kinder sind Elemente oder reiner Text
@@ -121,7 +152,7 @@
     el.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
     return el;
   };
-  const picture = (url, cls) => (/^https:\/\//.test(url || "")
+  const picture = (url, cls) => (/^(https:\/\/|\/api\/monsieur_cuisine\/picture\/)/.test(url || "")
     ? h("img", { class: cls, src: url, alt: "", loading: "lazy" }) : h("div", { class: cls }));
 
   class RecipesCard extends HTMLElement {
@@ -224,14 +255,16 @@
         [go, mic, text, tick].forEach((e) => { e.disabled = true; });
         say("", t.creating);
         try {
-          const res = await this._call("send_recipe", { request, add_to_shopping_list: tick.checked });
+          const res = await this._call("send_recipe", { request });
+          const shop = tick.checked;
           text.value = "";
           tick.checked = false;
           say("", h("strong", {}, `„${res.title}“ `), t.created,
             ...(res.warnings || []).map((w) => h("div", { class: "muted", style: "margin-top:6px" }, w)),
-            typeof res.shopping === "number" && h("div", { style: "margin-top:6px" }, t.shopped(res.shopping)) || "",
             h("div", { class: "row" }, h("button", { onclick: () => this._open({ id: res.recipe_id, title: res.title }) }, t.open)));
           this._load();
+          // Auswahl statt alles: nicht dazwischenfunken, wenn gerade etwas offen ist
+          if (shop && !this._dialog.open) this._shop({ id: res.recipe_id, title: res.title });
         } catch (err) {
           box.replaceChildren(this._error(err));
         } finally {
@@ -368,18 +401,9 @@
       const r = full.recipe;
       const box = h("div", { "aria-live": "polite" });
       const actions = h("div", { class: "row" },
-        this._features?.shopping_list && h("button", { class: "main", onclick: async (e) => {
-          const res = await this._work(box, [e.currentTarget], t.shopping,
-            () => this._call("add_to_shopping_list", { recipe_id: full.id }));
-          if (res) box.replaceChildren(h("div", { class: "msg" }, t.shopped(res.items)));
-        } }, t.shop),
+        this._features?.shopping_list && h("button", { class: "main", onclick: () => this._shop(full) }, t.shop),
         !full.not_editable && h("button", { onclick: () => this._ai(full) }, t.ai),
-        !full.not_editable && !r.steps.some((s) => s.setting && s.setting.weight === undefined)
-          && h("button", { onclick: async (e) => {
-            const res = await this._work(box, [e.currentTarget], t.thinking,
-              () => this._call("suggest_recipe_change", { recipe_id: full.id, add_settings: true }));
-            if (res) this._proposal(full, res, "");
-          } }, t.addSet),
+        !full.not_editable && this._features?.pictures && h("button", { onclick: () => this._pictures(full) }, t.pictures),
         !full.not_editable && h("button", { onclick: () => this._edit(full, r) }, t.edit),
         h("button", { onclick: () => {
           const yes = h("button", { class: "danger", onclick: async () => {
@@ -393,6 +417,28 @@
             h("div", { class: "row" }, yes, h("button", { onclick: () => box.replaceChildren() }, t.cancel))));
           yes.scrollIntoView({ block: "nearest" });
         } }, t.del));
+      const classic = full.classic || [];
+      const steps = h("div");
+      const create = (label) => !full.not_editable && !full.private && this._features?.ai && h("button", { onclick: async (e) => {
+        const res = await this._work(box, [e.currentTarget], t.thinking, () => this._call("create_versions", { recipe_id: full.id }));
+        if (res) { this._load(); this._view(res, res.warnings); }
+      } }, label);
+      const hint = (text, button) => h("div", { class: "msg" }, text, button && h("div", { class: "row", style: "margin-top:8px" }, button));
+      const draw = (version) => {
+        this._version = version;
+        const old = version === "classic";
+        const list = old ? classic : r.steps.map((s, n) => ({ ...s, picture: full.pictures?.[n] }));
+        steps.replaceChildren(...[
+          classic.length > 0 && h("div", { class: "tabs", role: "group", "aria-label": t.version }, ["machine", "classic"].map((v) =>
+            h("button", { "aria-pressed": String(v === version), onclick: () => draw(v) }, t[v]))),
+          old && full.outdated && hint(t.outdated, create(t.versionsAgain)),
+          !old && classic.length > 0 && !r.steps.some((s) => s.setting) && hint(t.noMachine, create(t.versions)),
+          !classic.length && create(t.versions) && hint(t.versionsHint, create(t.versions)),
+          h("ol", { class: "steps" }, list.map((s) => h("li", {}, h("strong", {}, s.title), " ",
+            s.setting && h("span", { class: "badge" }, this._setting(s.setting)), s.text && s.text !== s.title && h("div", {}, s.text),
+            s.picture && picture(s.picture, ""))))].filter(Boolean));
+      };
+      draw(classic.length && this._version === "classic" ? "classic" : "machine");
       this._show(full.title,
         notes.map((n) => h("div", { class: "msg" }, n)),
         full.image && picture(full.image, "pic hero"),
@@ -403,9 +449,55 @@
         h("h3", {}, t.ingredients),
         r.groups.map((g) => [r.groups.length > 1 && h("h4", {}, g.name),
           h("ul", {}, g.ingredients.map((i) => h("li", {}, [i.amount, i.unit, i.name].filter(Boolean).join(" "))))]).flat().filter(Boolean),
-        h("h3", {}, t.steps),
-        h("ol", {}, r.steps.map((s) => h("li", {}, h("strong", {}, s.title), " ",
-          s.setting && h("span", { class: "badge" }, this._setting(s.setting)), s.text && h("div", {}, s.text)))));
+        h("h3", {}, t.steps), steps);
+    }
+
+    // --- Einkaufsliste: erst auswählen, dann eintragen -----------------------
+    async _shop(item) {
+      const t = this._t;
+      const box = h("div", { "aria-live": "polite" });
+      this._show(item.title, box);
+      const res = await this._work(box, [], t.loading, () => this._call("add_to_shopping_list", { recipe_id: item.id, dry_run: true }));
+      if (!res) return;
+      const back = h("button", { onclick: () => this._open(item) }, t.back);
+      const ticks = res.ingredients.map((i) => h("input", { type: "checkbox", checked: i.selected, onchange: () => count() }));
+      const go = h("button", { class: "main", onclick: async () => {
+        const selected = res.ingredients.filter((_, n) => ticks[n].checked).map((i) => i.index);
+        const done = await this._work(box, [go, back, ...ticks], t.shopping,
+          () => this._call("add_to_shopping_list", { recipe_id: item.id, selected }));
+        if (done) this._show(item.title, h("div", { class: "msg", role: "status" }, t.shopped(done.items)),
+          h("div", { class: "row" }, h("button", { onclick: () => this._dialog.close() }, t.close), h("button", { onclick: () => this._open(item) }, t.open)));
+      } });
+      const count = () => {
+        const n = ticks.filter((x) => x.checked).length;
+        go.textContent = t.put(n);
+        go.disabled = !n;
+      };
+      const set = (value) => { ticks.forEach((x) => { x.checked = value; }); count(); };
+      box.replaceChildren();
+      this._show(item.title, h("h3", {}, t.what), h("div", { class: "muted" }, t.whatHint),
+        h("div", { class: "row", style: "margin:12px 0 4px" },
+          h("button", { onclick: () => set(true) }, t.all), h("button", { onclick: () => set(false) }, t.noneSel)),
+        res.ingredients.map((i, n) => h("label", { class: "choice" }, ticks[n],
+          h("span", {}, [i.amount, i.unit, i.name].filter(Boolean).join(" "), i.on_list && h("div", { class: "muted" }, t.onList)))),
+        box, h("div", { class: "row" }, go, back));
+      count();
+    }
+
+    _pictures(full) {
+      const t = this._t;
+      const input = h("input", { type: "url", value: full.video || "", placeholder: "https://" });
+      const box = h("div", { "aria-live": "polite" });
+      const back = h("button", { onclick: () => this._open(full) }, t.back);
+      const go = h("button", { class: "main", onclick: async () => {
+        const url = input.value.trim();
+        if (!url) { input.focus(); return; }
+        const res = await this._work(box, [go], t.choosing, () => this._call("refresh_pictures", { recipe_id: full.id, url }));
+        if (!res) return;
+        this._load();
+        this._view(res, [`${t.cover(res.cover_changed)} ${t.stepPics(res.step_pictures)}`]);
+      } }, t.choose);
+      this._show(full.title, h("label", {}, t.videoLink, input), box, h("div", { class: "row" }, go, back));
     }
 
     async _save(full, recipe, box, buttons) {
