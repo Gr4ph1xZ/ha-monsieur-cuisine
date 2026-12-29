@@ -32,6 +32,7 @@
           "ai_task": "AI for unclear recipe pages",
           "two_versions": "Save recipes in two versions",
           "video_helper": "Video helper address",
+          "keep_video": "Keep videos",
           "stt_entity": "Speech recognition",
           "vision_ai": "AI with image recognition",
           "shopping_list": "Shopping list"
@@ -40,6 +41,7 @@
           "ai_task": "AI tasks come from other integrations, e.g. OpenAI, Google Gemini or Ollama. First selected = asked first. Pick an AI task without tools (no access to Home Assistant): the text comes from third-party websites.",
           "two_versions": "Every new recipe is then available for the machine (with scale, times and speeds) and as a classic version by hand. The missing version is written by the AI chosen above, Cookidoo recipes are never sent to it. Please stay with the machine the first time.",
           "video_helper": "Only for links to Instagram, TikTok or YouTube. The matching add-on is part of the same GitHub project. Example: http://addon-hostname:8787. Leave empty if you do not use a video helper.",
+          "keep_video": "Saves the video of a recipe in Home Assistant so that you can watch it again (up to 150 MB each, in /config/monsieur_cuisine/pictures, included in backups). For your own use only.",
           "stt_entity": "For voice input in the card and for videos in which the recipe is spoken. The audio is sent to this service.",
           "vision_ai": "Only for videos that merely show the recipe on screen. Still frames are sent to this AI. If empty, the AI above is used if it understands images.",
           "shopping_list": "Ingredients go here when you tick the box while adding a recipe or tap the button in a recipe."

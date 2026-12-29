@@ -18,7 +18,8 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .const import DATA_EXTRAS, DOMAIN, PICTURE_PATH
+from .const import DATA_EXTRAS, DOMAIN, MAX_VIDEO_BYTES, PICTURE_PATH
+from .mcbridge.edit import uses
 from .mcbridge.models import Recipe
 
 
@@ -26,6 +27,10 @@ def basis(recipe: Recipe) -> str:
     """Kennung der Zutaten: Ändern sie sich, passt die klassische Version nicht mehr."""
     parts = [recipe.servings, *([i.name, i.amount, i.unit] for g in recipe.groups for i in g.ingredients)]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:16]
+
+
+def _files(entry: dict[str, Any]) -> set[str]:
+    return {f"{p}.jpg" for p in entry.get("pictures", []) if p} | ({f"{entry['clip']}.mp4"} if entry.get("clip") else set())
 
 
 class Extras:
@@ -51,10 +56,10 @@ class Extras:
 
     async def put(self, recipe_id: int, **values: Any) -> None:
         entry = self._data.setdefault("recipes", {}).setdefault(str(recipe_id), {})
-        old = set(entry.get("pictures", []))
+        old = _files(entry)
         entry.update(values)
         await self._store.async_save(self._data)
-        await self._remove(old - set(entry.get("pictures", [])))
+        await self._remove(old - _files(entry))
 
     async def set_versions(self, recipe_id: int, machine: Recipe, classic: Recipe) -> None:
         """Beide Versionen verknüpfen. Bilder bleiben nur, wenn die Schritte gleich geblieben sind."""
@@ -80,25 +85,51 @@ class Extras:
         await self._hass.async_add_executor_job(write)
         await self.put(recipe_id, pictures=names)
 
+    async def save_clip(self, recipe_id: int, chunks: Any) -> None:
+        """Video in Stücken speichern. Erst wenn es vollständig ist, gehört es zum Rezept."""
+        name = secrets.token_hex(16)
+        part = self.folder / f"{name}.part"
+        run = self._hass.async_add_executor_job
+        await run(lambda: self.folder.mkdir(parents=True, exist_ok=True))
+        try:
+            file = await run(part.open, "wb")
+            try:
+                size = 0
+                async for chunk in chunks:
+                    size += len(chunk)
+                    if size > MAX_VIDEO_BYTES:
+                        raise ValueError("Das Video ist zu groß")
+                    await run(file.write, chunk)
+            finally:
+                await run(file.close)
+            if not self.get(recipe_id):  # inzwischen gelöscht
+                return
+            await run(part.rename, self.folder / f"{name}.mp4")
+            await self.put(recipe_id, clip=name)
+        finally:
+            await run(lambda: part.unlink(missing_ok=True))
+
     async def remove(self, recipe_id: int) -> None:
         entry = self._data.get("recipes", {}).pop(str(recipe_id), None)
         if entry:
             await self._store.async_save(self._data)
-            await self._remove(set(entry.get("pictures", [])))
+            await self._remove(_files(entry))
 
     async def _remove(self, names: set[str]) -> None:
         def unlink() -> None:
-            for name in filter(None, names):
-                (self.folder / f"{name}.jpg").unlink(missing_ok=True)
+            for name in names:
+                (self.folder / name).unlink(missing_ok=True)
 
-        if any(names):
+        if names:
             await self._hass.async_add_executor_job(unlink)
 
     def view(self, recipe_id: int, recipe: Recipe) -> dict[str, Any]:
         """Klassische Version und Bilder für die Karte."""
         entry = self.get(recipe_id)
         pictures = [f"{PICTURE_PATH}/{p}" if p else "" for p in entry.get("pictures", [])]
-        classic = [{**s, "picture": pictures[n] if n < len(pictures) else ""} for n, s in enumerate(entry.get("classic", []))]
+        steps = entry.get("classic", [])
+        needed = uses(recipe, [f"{s['title']} {s['text']}" for s in steps])
+        classic = [{**s, "uses": needed[n], "picture": pictures[n] if n < len(pictures) else ""} for n, s in enumerate(steps)]
         used: set[int] = set()
         machine = []
         for s in recipe.steps:
@@ -106,12 +137,13 @@ class Extras:
             fits = 0 < number <= len(pictures) and number not in used
             machine.append(pictures[number - 1] if fits else "")
             used.add(number)
-        return {"classic": classic, "pictures": machine, "video": entry.get("video", ""), "private": bool(entry.get("private")),
+        return {"classic": classic, "pictures": machine, "video": entry.get("video", ""),
+                "clip": f"{PICTURE_PATH}/{entry['clip']}.mp4" if entry.get("clip") else "", "private": bool(entry.get("private")),
                 "outdated": bool(classic) and entry.get("basis") != basis(recipe)}
 
 
 class PictureView(HomeAssistantView):
-    """Schrittbilder. Bild-Elemente senden keine Anmeldung, deshalb nicht erratbare Namen."""
+    """Schrittbilder und Videos. Bild-Elemente senden keine Anmeldung, deshalb nicht erratbare Namen."""
 
     url = f"{PICTURE_PATH}/{{name}}"
     name = f"api:{DOMAIN}:picture"
@@ -119,9 +151,9 @@ class PictureView(HomeAssistantView):
 
     async def get(self, request: web.Request, name: str) -> web.StreamResponse:
         extras: Extras = request.app["hass"].data[DOMAIN][DATA_EXTRAS]
-        if not re.fullmatch(r"[0-9a-f]{32}", name):
+        if not re.fullmatch(r"[0-9a-f]{32}(\.mp4)?", name):
             raise web.HTTPNotFound
-        return web.FileResponse(extras.folder / f"{name}.jpg", headers={"Cache-Control": "private, max-age=86400"})
+        return web.FileResponse(extras.folder / (name if name.endswith(".mp4") else f"{name}.jpg"), headers={"Cache-Control": "private, max-age=86400"})
 
 
 async def ensure_extras(hass: HomeAssistant) -> None:

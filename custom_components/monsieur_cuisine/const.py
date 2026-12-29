@@ -65,6 +65,9 @@ AI_TIMEOUT = 300  # langsame Modelle brauchen für ein langes Rezept rund zwei M
 CONF_AI_TASK = "ai_task"
 # Jedes neue Rezept in zwei Versionen: für die Maschine und klassisch von Hand
 CONF_TWO_VERSIONS = "two_versions"
+# Video zum Rezept aufheben, damit man es später noch ansehen kann
+CONF_KEEP_VIDEO = "keep_video"
+MAX_VIDEO_BYTES = 200_000_000
 ATTR_SELECTED = "selected"
 SERVICE_CREATE_VERSIONS = "create_versions"
 SERVICE_REFRESH_PICTURES = "refresh_pictures"

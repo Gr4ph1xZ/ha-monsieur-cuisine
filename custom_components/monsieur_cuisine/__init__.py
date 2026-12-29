@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 import voluptuous as vol
-from aiohttp import ClientError
+from aiohttp import ClientError, ClientTimeout
 
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -42,6 +42,7 @@ from .const import (
     ATTR_TEXT,
     ATTR_URL,
     CONF_AI_TASK,
+    CONF_KEEP_VIDEO,
     CONF_TWO_VERSIONS,
     CONF_STT,
     CONF_VISION,
@@ -545,6 +546,27 @@ def _stills(data: dict[str, Any]) -> list[bytes]:
     return [base64.b64decode(x) for x in (data.get("stills") or [])[:40]]
 
 
+def _keep_video(hass: HomeAssistant, recipe_id: int, url: str) -> None:
+    """Video im Hintergrund zum Rezept speichern; das Hinzufügen wartet nicht darauf."""
+    options = [e.options for e in hass.config_entries.async_entries(DOMAIN)]
+    helper = next((o[CONF_VIDEO_HELPER] for o in options if o.get(CONF_VIDEO_HELPER)), "")
+    if not helper or not any(o.get(CONF_KEEP_VIDEO, True) for o in options):
+        return
+
+    async def save() -> None:
+        try:
+            async with asyncio.timeout(2 * VIDEO_TIMEOUT):
+                async with async_get_clientsession(hass).post(f"{helper.rstrip('/')}/video", json={"url": url}, timeout=ClientTimeout(total=None)) as resp:
+                    if resp.status != 200 or resp.content_type != "video/mp4":
+                        _LOGGER.warning("MC: Video nicht gespeichert: %s", (await resp.text())[:300])
+                        return
+                    await hass.data[DOMAIN][DATA_EXTRAS].save_clip(recipe_id, resp.content.iter_chunked(1 << 18))
+        except (ClientError, OSError, ValueError, TimeoutError) as err:
+            _LOGGER.warning("MC: Video nicht gespeichert: %s", err or "Zeitüberschreitung")
+
+    hass.async_create_background_task(save(), f"{DOMAIN} video {recipe_id}")
+
+
 async def _video_pictures(hass: HomeAssistant, url: str, recipe: Recipe, ai_entities: list[str]) -> tuple[bytes | None, list[bytes | None]]:
     """Aus dem Video das beste Rezeptbild und passende Schrittbilder wählen lassen."""
     if not _seeing(hass, ai_entities):
@@ -829,6 +851,8 @@ def _register_services(hass: HomeAssistant) -> None:
                     await extras.set_pictures(result["id"], pictures)
             if recipe.video_url or _is_cookidoo(url or ""):
                 await extras.put(result["id"], video=recipe.video_url, private=_is_cookidoo(url or ""))
+            if recipe.video_url:
+                _keep_video(hass, result["id"], recipe.video_url)
         except (KeyError, OSError) as err:
             recipe.warnings.append("Die klassische Version konnte nicht gespeichert werden.")
             _LOGGER.warning("MC: Klassische Version nicht gespeichert: %s", err)
@@ -856,4 +880,5 @@ def _register_services(hass: HomeAssistant) -> None:
         return bool(_seeing(hass, _ai_entities(hass, None))) and any(
             e.options.get(CONF_VIDEO_HELPER) for e in hass.config_entries.async_entries(DOMAIN))
 
-    register_manage_services(hass, _account, _ai_entities, _ask_ai, refresh_pictures, can_see)
+    register_manage_services(hass, _account, _ai_entities, _ask_ai, refresh_pictures, can_see,
+                             lambda recipe_id, url: _keep_video(hass, recipe_id, url))

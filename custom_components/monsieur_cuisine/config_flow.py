@@ -40,6 +40,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .const import (
     CALLBACK_PATH,
+    CONF_KEEP_VIDEO,
     CONF_TWO_VERSIONS,
     CONF_AI_TASK,
     CONF_SHOPPING,
@@ -300,6 +301,7 @@ class McOptionsFlow(OptionsFlow):
             return self.async_create_entry(
                 data={**options, CONF_AI_TASK: user_input.get(CONF_AI_TASK, []),
                       CONF_TWO_VERSIONS: user_input.get(CONF_TWO_VERSIONS, False),
+                      CONF_KEEP_VIDEO: user_input.get(CONF_KEEP_VIDEO, False),
                       CONF_VIDEO_HELPER: (user_input.get(CONF_VIDEO_HELPER) or "").strip(),
                       CONF_STT: user_input.get(CONF_STT) or "",
                       CONF_VISION: user_input.get(CONF_VISION) or "",
@@ -322,6 +324,10 @@ class McOptionsFlow(OptionsFlow):
                     CONF_VIDEO_HELPER,
                     description={"suggested_value": options.get(CONF_VIDEO_HELPER, "")},
                 ): selector.TextSelector(),
+                vol.Optional(
+                    CONF_KEEP_VIDEO,
+                    description={"suggested_value": options.get(CONF_KEEP_VIDEO, True)},
+                ): selector.BooleanSelector(),
                 vol.Optional(
                     CONF_STT,
                     description={"suggested_value": options.get(CONF_STT) or None},

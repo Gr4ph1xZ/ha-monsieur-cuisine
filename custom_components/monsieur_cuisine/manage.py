@@ -132,7 +132,7 @@ async def create_classic(machine: Recipe, entities: list[str], ask: Any) -> Reci
 
 
 async def create_versions(hass: HomeAssistant, client: Any, recipe_id: int, entities: list[str], ask: Any) -> dict[str, Any]:
-    """Einem vorhandenen Rezept die fehlende Version geben. Der bisherige Text bleibt als klassische Version erhalten."""
+    """Einem vorhandenen Rezept die fehlende Version geben; sind beide da, die Maschinenversion neu schreiben. Der bisherige Text bleibt als klassische Version erhalten."""
     data = await _load_editable(client, recipe_id)
     recipe, extras = recipe_from_api(data), _extras(hass)
     entry = extras.get(recipe_id)
@@ -141,11 +141,12 @@ async def create_versions(hass: HomeAssistant, client: Any, recipe_id: int, enti
     for step in recipe.steps:
         if step.title.endswith("…") and step.description:  # von früheren Versionen abgeschnitten
             step.title = make_title(step.description)
-    if has_machine_steps(recipe):
+    fresh = bool(entry.get("classic")) and entry.get("basis") == basis(recipe)
+    if has_machine_steps(recipe) and not fresh:
         machine, classic = recipe, await create_classic(recipe, entities, ask)
     else:
         classic = recipe
-        if entry.get("classic") and entry.get("basis") == basis(recipe):
+        if fresh:  # die Maschinenversion neu schreiben
             classic = from_edit({"steps": [{**s, "setting": None} for s in entry["classic"]]}, recipe)
         machine = await ask_version(classic, entities, ask)
         await client.update_recipe(recipe_id, build_payload(machine, status=data["status"], existing=data))
@@ -245,7 +246,7 @@ async def delete_recipe(hass: HomeAssistant, client: Any, recipe_id: int) -> dic
 
 
 def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any, ask_ai: Any,
-                             video_pictures: Any, can_see: Any) -> None:
+                             video_pictures: Any, can_see: Any, keep_video: Any) -> None:
     def register(name: str, schema: dict, action: Any, response: SupportsResponse, writes: bool = False) -> None:
         async def handler(call: ServiceCall) -> ServiceResponse:
             data = account(hass)
@@ -303,7 +304,11 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
                 details_image=images["detailsImage"], thumbnail=images["thumbnail"]))
         if fits and any(found):
             await extras.set_pictures(recipe_id, found)
+        saved = extras.get(recipe_id)
+        fresh = bool(saved.get("clip")) and saved.get("video") == url
         await extras.put(recipe_id, video=url)
+        if not fresh:
+            keep_video(recipe_id, url)
         return {**await get_recipe(hass, client, recipe_id), "cover_changed": bool(images),
                 "step_pictures": sum(map(bool, found)) if fits else 0}
 
