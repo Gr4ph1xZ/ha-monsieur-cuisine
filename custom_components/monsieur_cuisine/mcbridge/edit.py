@@ -59,6 +59,7 @@ Ziel: Die Maschine übernimmt so viel wie sinnvoll möglich – abwiegen, zerkle
 Regeln:
 - Jede Zutat, die in Gramm angegeben ist (ab 5 g), bekommt einen eigenen Schritt mit "setting": {"weight": Gramm}, auf 5 g gerundet, direkt bevor sie gebraucht wird. Gewogen wird direkt im Mixbehälter: Einwiegen ist zugleich Zugeben, also kein weiterer Schritt "zugeben". Das gilt auch für Flüssigkeiten und für Zutaten, die danach in eine Pfanne, Schüssel oder auf ein Blech kommen.
 - Stücke, die ganz bleiben sollen (Spalten, Scheiben, große Würfel, Ofenkartoffeln, Belag), schneidet, wendet und vermengt man von Hand. Die Maschine nur dort einsetzen, wo es das Gericht nicht schlechter macht.
+- Nach dem Kochen oder Anbraten ist der Inhalt heiß und spritzt: danach höchstens Stufe 3. Nur Pürieren darf schneller sein, mit eingesetztem Messbecher. Käse und anderes vorher reiben und umfüllen; Reibekäse ist schon gerieben.
 - Mengen in EL, TL, Prisen und Stück ohne Waage zugeben ("setting": null).
 - Zerkleinern, Mixen, Rühren, Kneten, Anbraten, Kochen, Köcheln: "setting": {"time_s": Sekunden, "temperature": 0 bis 130, "speed": 0 bis 10, "reverse": true/false}. Nur ganze Zahlen, ohne Erhitzen temperature 0. Zwiebeln, Knoblauch und Karotten zerkleinert das eingebaute Messer der Maschine, in groben Stücken hineingeben.
 - Backofen, Airfryer, Kühlschrank und Belegen: "setting": null. Nichts davon weglassen.
@@ -317,6 +318,9 @@ def _keyword(name: str) -> str:
     return re.sub(r"(en|er|es|n|e|s)$", "", word) if len(word) > 5 else word
 
 
+_REST = re.compile(r"\balle[sn]?\b|\bzutaten\b|\brestliche")
+
+
 def uses(r: Recipe, texts: list[str]) -> list[list[str]]:
     """Je Schritt die Zutaten, die dort zum ersten Mal vorkommen."""
     out: list[list[str]] = [[] for _ in texts]
@@ -324,6 +328,8 @@ def uses(r: Recipe, texts: list[str]) -> list[list[str]]:
     for i in (i for g in r.groups for i in g.ingredients):
         word = _keyword(i.name)
         place = next((n for n, t in enumerate(low) if word and re.search(rf"\b{re.escape(word)}|{re.escape(word)}\w{{0,2}}\b", t)), None)
+        if place is None:  # "Alles verrühren"
+            place = next((n for n, t in enumerate(low) if _REST.search(t)), None)
         if place is not None:
             out[place].append(_ingredient(i))
     return out
@@ -342,7 +348,7 @@ def add_missing_scales(r: Recipe) -> int:
         texts = [_plain(f"{s.title} {s.description}") for s in r.steps]
         place = next((n for n, t in enumerate(texts) if word in t), None)
         if place is None:  # "Alles verrühren", "die restlichen Zutaten zugeben"
-            place = next((n for n, t in enumerate(texts) if re.search(r"\balle[sn]?\b|\bzutaten\b|\brestliche", t)), None)
+            place = next((n for n, t in enumerate(texts) if _REST.search(t)), None)
         if place is None:
             r.warnings.append(f"{name} kommt in keinem Schritt vor, bitte selbst zugeben.")
             continue
@@ -386,7 +392,10 @@ def adapted(answer: Any, base: Recipe) -> Recipe:
     lost = _numbers(before) - known - fine - amounts
     if lost:
         raise ValueError(f"Angaben aus dem Rezept fehlen: {', '.join(sorted(lost))}")
+    hot = False
     for n, s in enumerate(new.steps, 1):
+        if re.search(r"umfüll|herausnehm|entnehm|aus dem mixbehälter|abgieß|in ein sieb|leeren|ausspül|sauber|abkühl", f"{s.title} {s.description}".lower()):
+            hot = False
         if not (m := s.setting):
             continue
         text = f"{s.title} {s.description}".lower()
@@ -398,6 +407,9 @@ def adapted(answer: Any, base: Recipe) -> Recipe:
             raise ValueError(f"Schritt {n}: Zeit fehlt")
         elif m.temperature > _HOT and m.speed > _FAST:
             raise ValueError(f"Schritt {n}: zu hohe Stufe bei heißem Inhalt")
+        elif hot and m.speed > _FAST and "pürier" not in f"{s.title} {s.description}".lower():
+            raise ValueError(f"Schritt {n}: zu hohe Stufe, der Inhalt ist vom Kochen noch heiß und spritzt")
+        hot = hot or m.temperature > _HOT
     add_missing_scales(new)
     if not any(s.setting for s in new.steps):
         raise ValueError("Es wird weder die Waage noch eine Stufe benutzt")
