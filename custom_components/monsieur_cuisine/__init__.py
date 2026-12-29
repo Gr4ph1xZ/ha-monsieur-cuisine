@@ -89,7 +89,7 @@ from .mcbridge.edit import add_missing_scales, has_machine_steps, scales_only
 from .mcbridge.article import find_linked_recipe, recipe_links, same_dish
 from .mcbridge.client import JwtAuth, McApiError, McClient
 from .mcbridge.models import Recipe
-from .mcbridge.pictures import build_pick, landscape, parse_pick, sheets, small
+from .mcbridge.pictures import build_best, build_pick, crops, landscape, parse_best, parse_pick, sheets, small
 from .mcbridge.sources import fill_times, looks_merged
 
 _LOGGER = logging.getLogger(__name__)
@@ -585,14 +585,22 @@ async def _video_pictures(hass: HomeAssistant, url: str, recipe: Recipe, ai_enti
     except (ImportError, OSError, ValueError) as err:
         raise HomeAssistantError("Die Videobilder sind nicht lesbar") from err
     steps = [s.description or s.title for s in recipe.steps]
-    cover, chosen = await _look(hass, pages, ai_entities, "Videobilder auswählen", build_pick(recipe.title, steps),
+    covers, chosen = await _look(hass, pages, ai_entities, "Videobilder auswählen", build_pick(recipe.title, steps),
                                 lambda answer: parse_pick(answer, len(stills), len(steps)))
 
-    def cut() -> tuple[bytes | None, list[bytes | None]]:
-        return (landscape(stills[cover[0] - 1], *cover[1:]) if cover else None,
-                [small(stills[n - 1]) if n else None for n in chosen])
+    def cut() -> tuple[list[bytes], list[bytes], list[bytes | None]]:
+        parts = [c for n in covers for c in crops(stills[n - 1])]
+        return parts, sheets(parts) if len(parts) > 1 else [], [small(stills[n - 1]) if n else None for n in chosen]
 
-    return await hass.async_add_executor_job(cut)
+    parts, pages, pictures = await hass.async_add_executor_job(cut)
+    best = min(2, len(parts))  # erstes Bild, mittlerer Ausschnitt
+    if pages:
+        try:
+            best = await _look(hass, pages, ai_entities, "Rezeptbild auswählen", build_best(recipe.title),
+                               lambda answer: parse_best(answer, len(parts)))
+        except HomeAssistantError as err:
+            _LOGGER.debug("MC: Ausschnitt nicht gewählt: %s", err)
+    return parts[best - 1] if parts else None, pictures
 
 
 async def _recipe_from_wish(hass: HomeAssistant, text: str, ai_entities: list[str]) -> Recipe:
