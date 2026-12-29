@@ -4,6 +4,19 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.14.0] – 2026-12-30
+### Added
+- **Two versions of every new recipe**: one for the machine that really uses the scale, times and speeds, and a classic one by hand. Switch between them in the card. Existing recipes get their second version with one tap (action `create_versions`); the previous text is kept as the classic version. The option can be turned off.
+- Every ingredient in grams gets its own weighing step – even without an AI, and for oven and air fryer recipes.
+- **Shopping list: choose first.** Tick what you need; oil, salt, spices and spoonfuls are not preselected, and things you leave out twice in a row are not suggested again. `add_to_shopping_list`: `selected` and `dry_run`.
+- **Pictures from the video**: an AI with image recognition picks the best photo of the finished dish and matching pictures for the steps. Also for existing recipes ("Pictures from video", action `refresh_pictures`).
+### Changed
+- Portrait pictures are cropped to landscape around the dish.
+- Without a selection, staples are no longer put on the shopping list.
+- The option "Add missing machine settings" is replaced by "Save recipes in two versions" (on by default).
+### Fixed
+- Titles and long steps are no longer cut off with "…"; long texts continue in the next step.
+
 ## [0.13.2] – 2026-12-30
 ### Fixed
 - Ingredients are no longer dropped because of singular/plural or missing umlauts in the source, and each is listed once.

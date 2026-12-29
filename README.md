@@ -118,7 +118,11 @@ It lists your recipes, shows ingredients and steps, and lets you edit or delete 
 
 **Recipes without machine settings** (most websites) only show text on the device. “Add machine settings” lets the AI estimate speeds, times, temperatures and weighing steps; you can also switch this on for every recipe you send in the integration settings. These are estimates – stay with the machine the first time.
 
-The same functions are available as actions: `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`, `add_to_shopping_list`. Recipes with automatic programs, several serving sizes or videos can be viewed and deleted, but not edited.
+The same functions are available as actions: `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`, `add_to_shopping_list`, `create_versions`, `refresh_pictures`. Recipes with automatic programs, several serving sizes or videos can be viewed and deleted, but not edited.
+
+### Two versions
+
+Every new recipe is saved for the machine – with weighing steps, times and speeds – and as a classic version by hand; switch between them in the card. The machine version is stored in your Monsieur Cuisine account, the classic version and the step pictures only in Home Assistant (`/config/monsieur_cuisine/pictures`). The missing version is written by the AI you chose in the options; without an AI only the weighing steps are added. Recipes from Cookidoo are never sent to an AI and have one version. For older recipes, open them in the card and tap "Create second version".
 
 ## Recipes from short videos
 
