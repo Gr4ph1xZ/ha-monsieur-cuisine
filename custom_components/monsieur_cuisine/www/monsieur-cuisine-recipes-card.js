@@ -32,9 +32,14 @@
       speak: "Sprechen", stop: "Fertig", listening: "Ich höre zu … Tippe auf „Fertig“, wenn du alles gesagt hast.",
       hearing: "Aufnahme wird verstanden …", heard: "Bitte kurz prüfen und bei Bedarf verbessern, dann auf „Hinzufügen“ tippen.",
       nothing: "Ich habe nichts verstanden. Bitte noch einmal versuchen.",
+      video: "Video ansehen", original: "Original öffnen", noClip: "Das Video ist nicht gespeichert. Es lässt sich über „Bilder aus Video“ nachladen.",
+      cook: "Kochanleitung starten", resume: "Weiterkochen", ready2: "Alles bereitlegen", start: "Los geht’s", next: "Weiter", prev: "Zurück",
+      finish: "Fertig", done: "Guten Appetit!", doneHint: "Alle Schritte sind geschafft.", of: "von", quit: "Kochmodus beenden", need: "Dafür brauchst du",
+      timer: "Timer", timerDone: "Zeit ist um", stopIt: "Ausschalten", cancelTimer: "Timer abbrechen", h: "Std.", sec: "Sek.",
       machine: "Küchenmaschine", classic: "Klassisch", version: "Version",
       versions: "Zweite Version erstellen", versionsHint: "Dieses Rezept gibt es erst in einer Version.",
       versionsAgain: "Klassische Version erneuern", outdated: "Die Zutaten wurden geändert, die klassische Version passt vielleicht nicht mehr.",
+      rewrite: "Maschinenversion neu schreiben",
       noMachine: "Diese Version benutzt noch keine Waage und keine Stufen.",
       pictures: "Bilder aus Video", videoLink: "Link zum Video (Instagram, TikTok oder YouTube)", choose: "Bilder wählen",
       choosing: "Das Video wird geladen und die besten Bilder ausgesucht. Das kann ein paar Minuten dauern …",
@@ -69,9 +74,14 @@
       speak: "Speak", stop: "Done", listening: "Listening … Tap “Done” when you are finished.",
       hearing: "Understanding the recording …", heard: "Please check and correct if needed, then tap “Add”.",
       nothing: "I did not understand anything. Please try again.",
+      video: "Watch video", original: "Open original", noClip: "The video is not saved. You can load it with “Pictures from video”.",
+      cook: "Start cooking guide", resume: "Continue cooking", ready2: "Get everything ready", start: "Let’s go", next: "Next", prev: "Back",
+      finish: "Finish", done: "Enjoy your meal!", doneHint: "All steps are done.", of: "of", quit: "Leave cooking mode", need: "You need",
+      timer: "Timer", timerDone: "Time is up", stopIt: "Turn off", cancelTimer: "Cancel timer", h: "h", sec: "sec",
       machine: "Machine", classic: "Classic", version: "Version",
       versions: "Create second version", versionsHint: "This recipe has only one version so far.",
       versionsAgain: "Renew classic version", outdated: "The ingredients have changed, the classic version may no longer fit.",
+      rewrite: "Rewrite machine version",
       noMachine: "This version does not use the scale or any speeds yet.",
       pictures: "Pictures from video", videoLink: "Link to the video (Instagram, TikTok or YouTube)", choose: "Choose pictures",
       choosing: "Loading the video and choosing the best pictures. This can take a few minutes …",
@@ -138,6 +148,45 @@
       color: var(--primary-text-color); border-bottom: 1px solid var(--divider-color); cursor: pointer; }
     .choice input { flex: none; margin: 0; accent-color: var(--primary-color); }
     .choice span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    dialog.cook { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; overflow: hidden; container-type: size; }
+    .guide { height: 100%; display: grid; grid-template-rows: auto auto 1fr auto auto; --s: clamp(16px, 3.2cqmin, 40px); font-size: var(--s); }
+    .guide header { display: flex; align-items: center; gap: 1em; padding: .8em 1.2em; }
+    .guide header div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .film { display: block; width: 100%; max-height: 70vh; border-radius: 14px; background: #000; }
+    .guide .film { max-height: none; height: 100%; min-height: 0; flex: 1; object-fit: contain; }
+    a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 12px; text-decoration: none;
+      border: 1px solid var(--divider-color); background: var(--secondary-background-color); color: var(--primary-text-color); }
+    .guide header strong { font-weight: 500; }
+    .guide .muted { font-size: .85em; }
+    .guide button { font-size: 1em; min-height: 3em; min-width: 3em; border-radius: .9em; padding: .5em 1.2em; }
+    .bar { display: flex; gap: 6px; padding: 0 1.2em; }
+    .bar i { flex: 1; height: 8px; border-radius: 4px; background: var(--divider-color); }
+    .bar i.on { background: var(--primary-color); }
+    .page { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 1.2em; display: flex; flex-direction: column; gap: 1.2em; }
+    .page > img { flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: 46cqh; margin: 0 auto; object-fit: contain; border-radius: .8em; }
+    .page .words { flex: 1; display: flex; flex-direction: column; gap: 1em; justify-content: safe center; }
+    .page h1 { margin: 0; font-size: 1.7em; line-height: 1.2; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+    .page p { margin: 0; font-size: 1.35em; line-height: 1.5; max-width: 34em; overflow-wrap: anywhere; }
+    .facts { display: flex; flex-wrap: wrap; gap: .7em; }
+    .fact { display: inline-flex; align-items: center; gap: .5em; padding: .5em 1em; min-height: 3em; border-radius: .9em; font-size: 1.25em; font-weight: 600;
+      background: var(--secondary-background-color); font-variant-numeric: tabular-nums; }
+    .guide .fact.time { font-size: 1.25em; min-height: 3em; background: transparent; border: 2px solid var(--primary-color); color: inherit; font-weight: 600; }
+    .fact ha-icon { --mdc-icon-size: 1.4em; }
+    .need { padding: .9em 1.1em; border-radius: .9em; background: var(--secondary-background-color); }
+    .need ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .2em 1.6em; font-size: 1.15em; }
+    .need li { margin: .2em 0; }
+    .lay { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr)); gap: 0 1.5em; }
+    .lay .choice { font-size: 1.1em; min-height: 3em; }
+    .lay .choice:has(:checked) span { opacity: .5; text-decoration: line-through; }
+    .clocks { display: flex; flex-wrap: wrap; gap: .6em; padding: 0 1.2em; }
+    .clocks:empty { display: none; }
+    .clocks button { display: flex; gap: .6em; align-items: center; margin-top: .6em; font-variant-numeric: tabular-nums; border: 2px solid var(--primary-color); }
+    .clocks button.over { background: var(--error-color); border-color: transparent; color: #fff; }
+    .guide footer { display: flex; gap: 1em; padding: 1em 1.2em max(1em, env(safe-area-inset-bottom)); }
+    .guide footer button { flex: 1; min-height: 3.6em; font-size: 1.15em; font-weight: 600; }
+    .guide footer button.main { flex: 2; }
+    @container (min-aspect-ratio: 5/4) { .guide { --s: clamp(15px, 2.7cqmin, 40px); } .page { flex-direction: row; align-items: center; } .page > img { max-width: 46cqw; max-height: 100%; }
+      .page .words { max-height: 100%; } .page.top { align-items: flex-start; } }
     @media (max-width: 480px) { .ing { grid-template-columns: 56px 68px 1fr 44px; } dialog { padding: 14px; } }`;
 
   // Element bauen; Kinder sind Elemente oder reiner Text
@@ -192,17 +241,20 @@
       const t = this._t;
       this._status = h("div", { "aria-live": "polite" });
       this._list = h("div", { class: "grid" });
-      this._dialog = h("dialog", { onclose: () => { this._run++; this._dialog.replaceChildren(); } });
+      this._dialog = h("dialog", { onclose: () => { this._run++; this._dialog.replaceChildren(); this._leave(); } });
+      this._resume = h("div");
       this.shadowRoot.append(
         h("style", { textContent: CSS }),
         h("ha-card", {},
           h("div", { class: "head" }, h("h2", {}, this._config?.title || t.title),
             h("button", { class: "icon", title: t.reload, "aria-label": t.reload, onclick: () => this._load() }, "↻")),
+          this._resume,
           this._config?.add === false ? "" : this._addForm(),
           h("input", { type: "search", placeholder: t.search, "aria-label": t.search, style: "margin-bottom:12px",
             oninput: (e) => { this._query = e.target.value.trim().toLowerCase(); this._draw(); } }),
           this._status, this._list),
         this._dialog);
+      this._restore();
     }
 
     async _call(service, data = {}) {
@@ -381,6 +433,7 @@
     }
 
     async _open(item, notes = []) {
+      this._dialog.classList.remove("cook");
       const box = h("div", { "aria-live": "polite" });
       this._show(item.title, box);
       const full = await this._work(box, [], this._t.loading, () => this._call("get_recipe", { recipe_id: item.id }));
@@ -401,7 +454,22 @@
       const r = full.recipe;
       const box = h("div", { "aria-live": "polite" });
       const actions = h("div", { class: "row" },
-        this._features?.shopping_list && h("button", { class: "main", onclick: () => this._shop(full) }, t.shop),
+        this._features?.shopping_list && h("button", { onclick: () => this._shop(full) }, t.shop),
+        (full.classic?.length || (!full.not_editable && !full.private && this._features?.ai)) && h("button", { class: "main", onclick: async (e) => {
+          let guide = full;
+          if (!full.classic?.length) {
+            guide = await this._work(box, [e.currentTarget], t.thinking, () => this._call("create_versions", { recipe_id: full.id }));
+            if (!guide) return;
+            this._load();
+          }
+          this._cook(guide);
+        } }, t.cook),
+        (full.clip || full.video) && h("button", { onclick: () => {
+          box.replaceChildren(this._film(full) || h("div", { class: "msg" }, t.noClip),
+            /^https:\/\//.test(full.video) ? h("div", { class: "row", style: "margin-top:8px" },
+              h("a", { class: "button", href: full.video, target: "_blank", rel: "noopener noreferrer" }, t.original)) : "");
+          box.scrollIntoView({ block: "nearest" });
+        } }, t.video),
         !full.not_editable && h("button", { onclick: () => this._ai(full) }, t.ai),
         !full.not_editable && this._features?.pictures && h("button", { onclick: () => this._pictures(full) }, t.pictures),
         !full.not_editable && h("button", { onclick: () => this._edit(full, r) }, t.edit),
@@ -436,7 +504,8 @@
           !classic.length && create(t.versions) && hint(t.versionsHint, create(t.versions)),
           h("ol", { class: "steps" }, list.map((s) => h("li", {}, h("strong", {}, s.title), " ",
             s.setting && h("span", { class: "badge" }, this._setting(s.setting)), s.text && s.text !== s.title && h("div", {}, s.text),
-            s.picture && picture(s.picture, ""))))].filter(Boolean));
+            s.picture && picture(s.picture, "")))),
+          !old && classic.length > 0 && r.steps.some((s) => s.setting) && create(t.rewrite)].filter(Boolean));
       };
       draw(classic.length && this._version === "classic" ? "classic" : "machine");
       this._show(full.title,
@@ -451,6 +520,201 @@
           h("ul", {}, g.ingredients.map((i) => h("li", {}, [i.amount, i.unit, i.name].filter(Boolean).join(" "))))]).flat().filter(Boolean),
         h("h3", {}, t.steps), steps);
     }
+
+    // --- Kochmodus: klassische Version Schritt für Schritt, bildschirmfüllend --
+    // Stand und Timer überleben Schließen und Seitenwechsel (nur auf diesem Gerät)
+    _restore() {
+      try { this._guide = JSON.parse(localStorage.getItem(`${TAG}-guide`)) || null; } catch { this._guide = null; }
+      if (this._guide && Date.now() - this._guide.at > 12 * 3600e3) this._guide = null;
+      this._drawResume();
+      this._clock();
+    }
+
+    _keep() {
+      if (this._guide) this._guide.at = Date.now();
+      try {
+        if (this._guide) localStorage.setItem(`${TAG}-guide`, JSON.stringify(this._guide));
+        else localStorage.removeItem(`${TAG}-guide`);
+      } catch { /* ohne Speicher geht nur das Fortsetzen nach dem Neuladen nicht */ }
+    }
+
+    _drawResume() {
+      const g = this._guide;
+      this._resume.replaceChildren(...(g ? [h("div", { class: "msg row", style: "margin:0 0 16px;align-items:center" },
+        h("div", { style: "flex:1 1 160px" }, h("strong", {}, g.title), h("div", { class: "muted" }, this._place(g))),
+        h("button", { class: "main", onclick: () => this._showGuide() }, this._t.resume),
+        h("button", { onclick: () => this._endGuide() }, this._t.finish))] : []));
+    }
+
+    _place(g) { return g.step < 0 ? this._t.ready2 : `${this._t.step} ${Math.min(g.step + 1, g.steps.length)} ${this._t.of} ${g.steps.length}`; }
+
+    _cook(full) {
+      this._guide = { id: full.id, title: full.title, image: full.image, clip: full.clip, step: -1, timers: [], have: [],
+        steps: full.classic.map(({ title, text, picture, uses }) => ({ title, text, picture, uses })),
+        items: full.recipe.groups.flatMap((g) => g.ingredients.map((i) => [i.amount, i.unit, i.name].filter(Boolean).join(" "))) };
+      this._showGuide();
+    }
+
+    _endGuide() {
+      this._guide = null;
+      this._beep(false);
+      this._keep();
+      if (this._dialog.classList.contains("cook")) this._dialog.close();
+      this._drawResume();
+    }
+
+    _leave() {
+      this._dialog.classList.remove("cook");
+      this._lock?.release?.().catch(() => {});
+      this._lock = null;
+      this._drawResume?.();
+    }
+
+    async _awake() {
+      try {
+        if (document.visibilityState === "visible" && !this._lock) {
+          this._lock = await navigator.wakeLock.request("screen");
+          this._lock.addEventListener("release", () => { this._lock = null; });
+        }
+      } catch { /* nicht jedes Gerät kann den Bildschirm anlassen */ }
+    }
+
+    // Grad, Hitze und Zeiten aus dem Text holen
+    _facts(text) {
+      const heat = [];
+      const times = [];
+      for (const m of text.matchAll(/(\d{2,3})(?:\s*(?:-|–|bis)\s*(\d{2,3}))?\s*(?:°\s*C?|Grad)/gi)) heat.push(`${m[1]}${m[2] ? `–${m[2]}` : ""} °C`);
+      for (const m of text.matchAll(/Ober-\s*(?:\/|und)\s*Unterhitze|Umluft|Heißluft|Grill(?=funktion|stufe|en\b|\b)|(?:kleine|kleiner|niedrige|niedriger|schwache|schwacher|geringe|geringer|mittlere|mittlerer|mittelhohe|mittelhoher|starke|starker|hohe|hoher|große|großer) (?:Hitze|Flamme|Stufe)/gi)) {
+        heat.push(m[0].replace(/^(\p{L}+?)r? (Hitze|Flamme|Stufe)$/u, (_, a, b) => `${a[0].toUpperCase()}${a.slice(1)} ${b}`));
+      }
+      for (const m of text.matchAll(/(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?))?\s*(Sekunden?|Sek\b|Minuten?|Min\b|Stunden?|Std\b)/gi)) {
+        const unit = /^s(ek)/i.test(m[3]) ? 1 : /^m/i.test(m[3]) ? 60 : 3600;
+        const seconds = Math.round(parseFloat(m[1].replace(",", ".")) * unit);
+        const label = `${m[1]}${m[2] ? `–${m[2]}` : ""} ${unit === 1 ? this._t.sec : unit === 60 ? this._t.min : this._t.h}`;
+        if (seconds && !times.some((x) => x.label === label)) times.push({ label, seconds });
+      }
+      return { heat: [...new Set(heat)], times };
+    }
+
+    _showGuide() {
+      const t = this._t;
+      const g = this._guide;
+      const last = g.steps.length;
+      const go = (step) => { g.step = Math.max(-1, Math.min(last, step)); this._showGuide(); };
+      const symbol = (icon) => h("ha-icon", { icon, "aria-hidden": "true" });
+      const s = g.steps[g.step];
+      let page;
+      if (g.step < 0) {
+        page = h("div", { class: "page top" }, g.image && picture(g.image, ""),
+          h("div", { class: "words" }, h("h1", {}, t.ready2),
+            h("div", { class: "lay" }, g.items.map((name, n) => h("label", { class: "choice" },
+              h("input", { type: "checkbox", checked: g.have.includes(n), onchange: (e) => {
+                g.have = e.target.checked ? [...g.have, n] : g.have.filter((x) => x !== n);
+                this._keep();
+              } }), h("span", {}, name))))));
+      } else if (g.step === last) {
+        page = h("div", { class: "page" }, g.image && picture(g.image, ""),
+          h("div", { class: "words" }, h("h1", {}, t.done), h("p", {}, t.doneHint)));
+      } else {
+        const facts = this._facts(`${s.title}. ${s.text}`);
+        // Titel weglassen, wenn er nur der Anfang des Texts ist
+        const same = s.text.startsWith(s.title.length > 30 ? s.title.slice(0, 25) : s.title);
+        page = h("div", { class: "page" }, s.picture && picture(s.picture, ""),
+          h("div", { class: "words" }, !same && h("h1", {}, s.title), (s.text && (s.text !== s.title || same)) && h("p", { style: same ? "font-size:1.6em" : "" }, s.text),
+            (facts.heat.length > 0 || facts.times.length > 0) && h("div", { class: "facts" },
+              facts.heat.map((x) => h("div", { class: "fact" }, symbol("mdi:thermometer"), x)),
+              facts.times.map((x) => h("button", { class: "fact time", onclick: () => {
+                this._sound();
+                g.timers.push({ label: `${t.step} ${g.step + 1}`, end: Date.now() + x.seconds * 1000 });
+                this._keep();
+                this._clock();
+              } }, symbol("mdi:timer-outline"), `${t.timer} ${x.label}`))),
+            s.uses?.length > 0 && h("div", { class: "need" }, h("div", { class: "muted" }, t.need), h("ul", {}, s.uses.map((x) => h("li", {}, x))))));
+      }
+      let from = null;
+      page.addEventListener("pointerdown", (e) => { from = [e.clientX, e.clientY]; });
+      page.addEventListener("pointerup", (e) => {
+        if (!from) return;
+        const [x, y] = [e.clientX - from[0], e.clientY - from[1]];
+        from = null;
+        if (!page.querySelector("video") && Math.abs(x) > 80 && Math.abs(x) > 2 * Math.abs(y)) go(g.step + (x < 0 ? 1 : -1));
+      });
+      page.style.touchAction = "pan-y";
+      this._clocks = h("div", { class: "clocks" });
+      const next = h("button", { class: "main", onclick: () => (g.step === last ? this._endGuide() : go(g.step + 1)) },
+        g.step < 0 ? t.start : g.step === last ? t.finish : t.next);
+      this._dialog.classList.add("cook");
+      this._dialog.replaceChildren(h("div", { class: "guide", onkeydown: (e) => {
+        if (e.key === "ArrowRight") go(g.step + 1);
+        if (e.key === "ArrowLeft") go(g.step - 1);
+      } },
+      h("header", {}, g.clip && h("button", { "aria-pressed": "false", onclick: (e) => {
+        // Video statt Schritt zeigen und wieder zurück
+        const film = page.querySelector("video");
+        if (film) { this._showGuide(); return; }
+        page.replaceChildren(this._film(g));
+        page.style.touchAction = "auto";
+        e.currentTarget.setAttribute("aria-pressed", "true");
+        e.currentTarget.textContent = `✕ ${t.video.split(" ").find((w) => /video/i.test(w))}`;
+        page.querySelector("video").play().catch(() => {});
+      } }, t.video), h("div", { "aria-live": "polite" }, h("strong", {}, g.title), h("div", { class: "muted" }, g.step === last ? t.finish : this._place(g))),
+        h("button", { class: "icon", title: t.quit, "aria-label": t.quit, onclick: () => this._dialog.close() }, "✕")),
+      h("div", { class: "bar", "aria-hidden": "true" }, g.steps.map((_, n) => h("i", { class: n <= g.step ? "on" : "" }))),
+      page, this._clocks,
+      h("footer", {}, h("button", { disabled: g.step < 0, onclick: () => go(g.step - 1) }, t.prev), next)));
+      if (!this._dialog.open) this._dialog.showModal();
+      next.focus({ preventScroll: true });
+      this._keep();
+      this._drawResume();
+      this._clock();
+      this._awake();
+    }
+
+    // Laufende Timer jede Sekunde zeichnen, abgelaufene klingeln bis zum Antippen
+    _clock() {
+      clearTimeout(this._tick);
+      const g = this._guide;
+      if (!g?.timers.length) { this._clocks?.replaceChildren(); this._beep(false); return; }
+      const now = Date.now();
+      const over = g.timers.some((x) => x.end <= now);
+      if (over && !this._dialog.open) this._showGuide();
+      if (this._dialog.classList.contains("cook")) {
+        this._awake();
+        const text = (x) => {
+          const left = Math.max(0, Math.ceil((x.end - now) / 1000));
+          const parts = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60];
+          return (parts[0] ? parts : parts.slice(1)).map((v) => String(v).padStart(2, "0")).join(":");
+        };
+        this._clocks?.replaceChildren(...g.timers.map((x) => h("button", { class: x.end <= now ? "over" : "", title: x.end <= now ? this._t.stopIt : this._t.cancelTimer,
+          "aria-label": `${x.label}: ${x.end <= now ? this._t.timerDone : text(x)}. ${x.end <= now ? this._t.stopIt : this._t.cancelTimer}`,
+          onclick: () => { g.timers = g.timers.filter((y) => y !== x); this._keep(); this._clock(); } },
+        h("span", {}, x.label), h("strong", {}, x.end <= now ? this._t.timerDone : text(x)), h("span", { "aria-hidden": "true" }, "✕"))));
+      }
+      this._beep(over);
+      this._tick = setTimeout(() => this._clock(), 1000 - (now % 1000) + 5);
+    }
+
+    // Töne sind erst nach einem Antippen erlaubt, deshalb beim Start des Timers vorbereiten
+    _sound() {
+      this._audio = this._audio || new (window.AudioContext || window.webkitAudioContext)();
+      this._audio.resume?.();
+    }
+
+    _beep(on) {
+      if (!on || !this._audio) return;
+      [0, 0.25, 0.5].forEach((delay) => {
+        const tone = this._audio.createOscillator();
+        const volume = this._audio.createGain();
+        tone.frequency.value = 880;
+        volume.gain.value = 0.25;
+        tone.connect(volume).connect(this._audio.destination);
+        tone.start(this._audio.currentTime + delay);
+        tone.stop(this._audio.currentTime + delay + 0.15);
+      });
+    }
+
+    disconnectedCallback() { clearTimeout(this._tick); }
+    connectedCallback() { if (this._list) this._clock(); }
 
     // --- Einkaufsliste: erst auswählen, dann eintragen -----------------------
     async _shop(item) {
@@ -498,6 +762,11 @@
         this._view(res, [`${t.cover(res.cover_changed)} ${t.stepPics(res.step_pictures)}`]);
       } }, t.choose);
       this._show(full.title, h("label", {}, t.videoLink, input), box, h("div", { class: "row" }, go, back));
+    }
+
+    _film({ clip }) {
+      return /^\/api\/monsieur_cuisine\/picture\/[0-9a-f]+\.mp4$/.test(clip || "")
+        && h("video", { class: "film", src: clip, controls: true, preload: "metadata", playsInline: true });
     }
 
     async _save(full, recipe, box, buttons) {
