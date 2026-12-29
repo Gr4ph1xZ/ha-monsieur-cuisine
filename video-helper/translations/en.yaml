@@ -1,0 +1,6 @@
+configuration:
+  instagram_sessionid:
+    name: Instagram session (optional)
+    description: >-
+      Only needed if Instagram asks for a login: value of the “sessionid” cookie from your browser.
+      As valuable as a password. Preferably use a second account.

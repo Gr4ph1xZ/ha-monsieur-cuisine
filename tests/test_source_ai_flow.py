@@ -20,6 +20,7 @@ from mcbridge import from_html, from_schema_org  # noqa: E402
 from mcbridge.ai_extract import build_instructions, page_text, parse_answer  # noqa: E402
 from mcbridge.article import find_linked_recipe  # noqa: E402
 from mcbridge.models import Recipe  # noqa: E402
+from mcbridge.sources import fill_times, looks_merged  # noqa: E402
 from mcbridge.payload import STATUS_PRIVATE, build_payload  # noqa: E402
 
 
@@ -31,14 +32,14 @@ class McApiError(Exception):
     pass
 
 
-NS = dict(Any=object, asyncio=asyncio, urlparse=urlparse, from_html=from_html, from_schema_org=from_schema_org,
+NS = dict(ClientError=OSError, looks_merged=looks_merged, Any=object, asyncio=asyncio, urlparse=urlparse, from_html=from_html, from_schema_org=from_schema_org,
           build_instructions=build_instructions, page_text=page_text, parse_answer=parse_answer,
           find_linked_recipe=find_linked_recipe, Recipe=Recipe, HomeAssistantError=HomeAssistantError,
           HomeAssistant=object, ServiceCall=object, McClient=object, McApiError=McApiError,
           build_payload=build_payload, STATUS_PRIVATE=STATUS_PRIVATE, AI_TIMEOUT=5, _LOGGER=logging.getLogger("t"),
           COOKIDOO_HOSTS=("cookidoo.de", "cookidoo.com", "cookidoo.international"))
 _tree = ast.parse((COMPONENT / "__init__.py").read_text(encoding="utf-8"))
-_tree.body = [n for n in _tree.body if getattr(n, "name", "") in ("_recipe_from_url", "_recipe_from_ai", "_ask_ai", "_is_cookidoo", "_host_in", "_publish_private")]
+_tree.body = [n for n in _tree.body if getattr(n, "name", "") in ("_recipe_from_url", "_recipe_from_ai", "_ask_ai", "_is_cookidoo", "_host_in", "_load_page", "_publish_private")]
 exec(compile(_tree, "init", "exec"), NS)
 
 PLAIN = "<h1>Suppe</h1><p>500 g Kartoffeln und Salz 20 Minuten kochen.</p>"
@@ -74,7 +75,7 @@ class Session:
     async def __aexit__(self, *a):
         return False
 
-    async def text(self):
+    async def text(self, errors="strict"):
         return self.html
 
 
@@ -143,3 +144,47 @@ def test_failed_publish_keeps_draft():
     recipe = Recipe(title="S")
     result = asyncio.run(NS["_publish_private"](Client(True), recipe, {"id": 5, "status": "draft"}, IMAGES))
     assert result["status"] == "draft" and "bleibt aber Entwurf" in recipe.warnings[0]
+
+
+def test_refused_page_says_why():
+    with pytest.raises(HomeAssistantError, match="HTTP 403"):
+        run(Hass(), Session("<h1>Forbidden</h1>", 403))
+
+
+def _merged():
+    names = ["Zwiebel", "Öl", "Salz", "Pfeffer"] * 4
+    return '<script type="application/ld+json">' + json.dumps({"@type": "Recipe", "name": "Drei Suppen",
+        "recipeIngredient": names, "recipeInstructions": "Kochen."}) + "</script>" + PLAIN
+
+
+def test_article_with_several_recipes_goes_to_ai():
+    assert run(Hass(ANSWER), Session(_merged())).title == "Suppe"
+    assert run(Hass("Unsinn", "Unsinn"), Session(_merged())).title == "Drei Suppen"  # sonst wie bisher
+    assert run(Hass(), Session(_merged()), ai=()).title == "Drei Suppen"
+
+
+def test_missing_times_are_estimated():
+    r = from_schema_org({"name": "Das Rezept Rezept", "recipeIngredient": ["1 Ei"],
+                         "recipeInstructions": ["10 bis 15 Minuten kochen.", "1 Stunde ruhen lassen."]})
+    fill_times(r)
+    assert (r.title, r.preparation_min, r.ready_in_min) == ("Das Rezept", 10, 85) and "geschätzt" in r.warnings[-1]
+    r = from_schema_org({"name": "X", "totalTime": "PT5M", "recipeIngredient": ["1 Ei"], "recipeInstructions": ["Kochen."]})
+    fill_times(r)
+    assert (r.preparation_min, r.ready_in_min, r.warnings) == (5, 5, [])
+
+
+def test_missing_preparation_is_written_by_ai():
+    text = "Pasta: 250 g Nudeln, 200 ml Sahne"
+    answer = {"name": "Pasta", "servings": None, "ingredients": ["250 g Nudeln", "200 ml Sahne"], "steps": ["9 Minuten kochen."]}
+    with pytest.raises(ValueError):
+        parse_answer(answer, text)
+    data, warnings = parse_answer(answer, text, missing_steps=True)
+    assert data["recipeInstructions"] and "Zubereitung hat eine KI" in warnings[0]
+    prompt = build_instructions(text, True)
+    assert "fehlt die Zubereitung" in prompt and prompt.count("<seite>\n") == 1 and "kein vollständiges Rezept" not in prompt
+
+
+def test_titles():
+    from mcbridge.translator import make_title
+    assert make_title("Mit Salz, Pfeffer und Majoran würzen.") == "Mit Salz, Pfeffer und Majoran würzen"
+    assert make_title("Kartoffeln schälen, waschen und würfeln.") == "Kartoffeln schälen"

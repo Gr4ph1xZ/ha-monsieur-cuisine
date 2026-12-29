@@ -122,7 +122,7 @@ The same functions are available as actions: `list_recipes`, `get_recipe`, `upda
 Two ways, both need an AI task chosen in the integration settings:
 
 - **Copy the caption** and send it as `text`. No access to the platform needed, and often enough.
-- **Send the link** with the optional [video helper](video-helper/README.md) running on your own server. It reads the caption and, if that contains no recipe, transcribes the speech.
+- **Send the link** with the optional [video helper](video-helper/README.md) – an add-on in this repository. It reads the caption and, if that contains no recipe, hands the sound to the speech-to-text service you chose.
 
 ## Translator limitations
 

@@ -31,6 +31,10 @@ send_recipe:
     add_settings:
       selector:
         boolean:
+    return_errors:
+      default: false
+      selector:
+        boolean:
 list_recipes:
 get_recipe:
   fields:

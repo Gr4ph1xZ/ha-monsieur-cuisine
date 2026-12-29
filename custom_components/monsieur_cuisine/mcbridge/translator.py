@@ -136,7 +136,9 @@ def make_title(text: str) -> str:
     first = _sentences(_clean(text))[0] if text.strip() else ""
     first = re.sub(r"^[A-ZÄÖÜa-zäöü]+:\s*", "", first).rstrip(".!")  # "Boden: …" → "…"
     head = re.split(r"[,;:–]", first, maxsplit=1)[0].strip()
-    return _cap(_shorten(head if len(head) >= 6 else first))[:MAX_TITLE]
+    # "Mit Salz, Pfeffer …" → der Satzanfang allein sagt nichts
+    stub = re.match(r"(?:mit|in|auf|aus|bei|für|nach|zum|zur|den|die|das|dann|nun|danach)\s+\S+$", head, re.I)
+    return _cap(_shorten(head if len(head) >= 6 and not stub else first))[:MAX_TITLE]
 
 
 def machine_title(text: str) -> str:
@@ -195,8 +197,10 @@ def translate_step(text: str, warnings: list[str]) -> list[Step]:
         if not pending:
             return
         body = " ".join(pending)
-        for i, chunk in enumerate(_chunks(body)):
-            title = make_title(chunk) + (" (Forts.)" if i else "")
+        for chunk in _chunks(body):
+            title = make_title(chunk)
+            if steps and steps[-1].title == title:
+                title += " (Forts.)"
             steps.append(Step(title=title[:MAX_TITLE], description=chunk))
         pending.clear()
 

@@ -5,6 +5,9 @@ Inoffizielle Integration, keine Verbindung zu Lidl, SilverCrest oder Tecpal.
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
+import io
 import logging
 import secrets
 from pathlib import Path
@@ -32,10 +35,12 @@ from .const import (
     ATTR_DRY_RUN,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
+    ATTR_RETURN_ERRORS,
     ATTR_TEXT,
     ATTR_URL,
     CONF_ADD_SETTINGS,
     CONF_AI_TASK,
+    CONF_STT,
     CONF_VIDEO_HELPER,
     CONF_COMPANION_APP_ID,
     CONF_COOKIDOO_COOKIE,
@@ -66,6 +71,7 @@ from .mcbridge.edit import has_machine_steps
 from .mcbridge.article import find_linked_recipe
 from .mcbridge.client import JwtAuth, McApiError, McClient
 from .mcbridge.models import Recipe
+from .mcbridge.sources import fill_times, looks_merged
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
@@ -91,6 +97,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean,
         vol.Optional(ATTR_AI_TASK): cv.entities_domain("ai_task"),
         vol.Optional(ATTR_ADD_SETTINGS): cv.boolean,
+        vol.Optional(ATTR_RETURN_ERRORS, default=False): cv.boolean,
     }
 )
 
@@ -218,6 +225,20 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return ok
 
 
+def _to_jpeg(data: bytes, content_type: str) -> tuple[bytes, str]:
+    """WebP und Ähnliches umwandeln; klappt das nicht, bleibt das Original."""
+    try:
+        from PIL import Image
+
+        out = io.BytesIO()
+        with Image.open(io.BytesIO(data)) as image:
+            image.thumbnail((1600, 1600))
+            image.convert("RGB").save(out, "JPEG", quality=88)
+        return out.getvalue(), "image/jpeg"
+    except (ImportError, OSError, ValueError):
+        return data, content_type
+
+
 async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url: str) -> dict | None:
     """Lädt das Rezeptbild von der Quelle und bei Monsieur Cuisine hoch.
 
@@ -226,6 +247,13 @@ async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url:
     zu None statt einer Exception: ein nicht ladbares Bild darf das Anlegen
     des Rezepts nicht verhindern – es bleibt dann eben als Entwurf stehen.
     """
+    if image_url.startswith("data:image/"):  # vom Video-Dienst gleich mitgeliefert
+        try:
+            image_bytes = base64.b64decode(image_url.partition(",")[2], validate=True)
+            return await client.upload_recipe_image(image_bytes, "image/jpeg")
+        except (binascii.Error, McApiError) as err:
+            _LOGGER.warning("MC: Videobild nicht übertragen: %s", err)
+            return None
     session = async_get_clientsession(hass)
     try:
         async with session.get(image_url, headers={"user-agent": "Mozilla/5.0 (Home Assistant)"}) as resp:
@@ -240,6 +268,8 @@ async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url:
         _LOGGER.warning("MC: Rezeptbild konnte nicht geladen werden: %s", image_url)
         return None
 
+    if content_type not in ("image/jpeg", "image/png"):
+        image_bytes, content_type = await hass.async_add_executor_job(_to_jpeg, image_bytes, content_type)
     try:
         return await client.upload_recipe_image(image_bytes, content_type)
     except McApiError as err:
@@ -310,40 +340,98 @@ def _host_in(url: str, hosts: tuple[str, ...]) -> bool:
     return any(host == h or host.endswith(f".{h}") for h in hosts)
 
 
-async def _recipe_from_text(hass: HomeAssistant, text: str, image: str, ai_entities: list[str]) -> Recipe:
+async def _recipe_from_text(hass: HomeAssistant, text: str, image: str, ai_entities: list[str],
+                            missing_steps: bool = False) -> Recipe:
     """Rezept aus freiem Text lesen, z. B. einer kopierten Bildunterschrift."""
     if not ai_entities:
         raise HomeAssistantError("Für Text und Videos bitte in den Einstellungen der Integration eine KI auswählen.")
     error = ""
     for entity_id in ai_entities:
         try:
-            return await _recipe_from_ai(hass, entity_id, clean_text(text), image)
+            return await _recipe_from_ai(hass, entity_id, clean_text(text), image, missing_steps)
         except (ValueError, HomeAssistantError, TimeoutError) as err:
             error = str(err) or "Die KI hat nicht rechtzeitig geantwortet"
             _LOGGER.warning("MC: Rezepttext per %s nicht lesbar: %s", entity_id, error)
     raise HomeAssistantError(error)
 
 
+async def _transcribe(hass: HomeAssistant, entity_id: str, pcm: bytes) -> str:
+    """Ton (16 kHz, mono, 16 Bit) mit einer Spracherkennung von Home Assistant abschreiben."""
+    from homeassistant.components import stt
+
+    engine = stt.async_get_speech_to_text_entity(hass, entity_id) if "stt" in hass.config.components else None
+    if engine is None:
+        raise HomeAssistantError(f"Die Spracherkennung {entity_id} ist nicht verfügbar")
+    wanted = hass.config.language.split("-")[0]
+    languages = list(engine.supported_languages)
+    language = next((x for x in languages if x.split("-")[0].lower() == wanted), languages[0] if languages else wanted)
+
+    async def chunks():
+        for start in range(0, len(pcm), 32000):
+            yield pcm[start:start + 32000]
+
+    async with asyncio.timeout(AI_TIMEOUT):
+        result = await engine.internal_async_process_audio_stream(stt.SpeechMetadata(
+            language=language, format=stt.AudioFormats.WAV, codec=stt.AudioCodecs.PCM,
+            bit_rate=stt.AudioBitRates.BITRATE_16, sample_rate=stt.AudioSampleRates.SAMPLERATE_16000,
+            channel=stt.AudioChannels.CHANNEL_MONO,
+        ), chunks())
+    if result.result != stt.SpeechResultState.SUCCESS or not result.text:
+        raise HomeAssistantError("Die Spracherkennung hat im Video nichts verstanden")
+    return result.text
+
+
+async def _ask_helper(session: Any, helper: str, url: str, audio: bool) -> dict[str, Any]:
+    try:
+        async with asyncio.timeout(VIDEO_TIMEOUT):
+            async with session.post(f"{helper.rstrip('/')}/extract", json={"url": url, "audio": audio}) as resp:
+                data = await resp.json(content_type=None)
+    except (ClientError, OSError, ValueError, TimeoutError) as err:
+        raise HomeAssistantError("Der Video-Dienst ist nicht erreichbar") from err
+    if resp.status != 200 or not isinstance(data, dict):
+        reason = data.get("error") if isinstance(data, dict) else ""
+        raise HomeAssistantError(f"Video nicht lesbar: {reason or 'unbekannter Fehler'}")
+    return data
+
+
 async def _recipe_from_video(hass: HomeAssistant, session: Any, url: str, ai_entities: list[str]) -> Recipe:
-    """Kurzvideo über den eigenen Video-Dienst lesen lassen."""
-    helper = next((e.options[CONF_VIDEO_HELPER] for e in hass.config_entries.async_entries(DOMAIN)
-                   if e.options.get(CONF_VIDEO_HELPER)), "")
+    """Kurzvideo lesen: Beschreibung, sonst Ton, sonst fehlende Zubereitung ergänzen."""
+    options = [e.options for e in hass.config_entries.async_entries(DOMAIN)]
+    helper = next((o[CONF_VIDEO_HELPER] for o in options if o.get(CONF_VIDEO_HELPER)), "")
+    speech = next((o[CONF_STT] for o in options if o.get(CONF_STT)), "")
     hint = "Kopiere stattdessen die Bildunterschrift mit dem Rezept und füge sie als Text ein."
     if not helper:
         raise HomeAssistantError(f"Für Videos ist kein Video-Dienst eingerichtet. {hint}")
     try:
-        async with asyncio.timeout(VIDEO_TIMEOUT):
-            async with session.post(f"{helper.rstrip('/')}/extract", json={"url": url}) as resp:
-                data = await resp.json(content_type=None)
-    except (ClientError, OSError, ValueError, TimeoutError) as err:
-        raise HomeAssistantError(f"Der Video-Dienst ist nicht erreichbar. {hint}") from err
-    if resp.status != 200 or not isinstance(data, dict) or not data.get("text"):
-        reason = data.get("error") if isinstance(data, dict) else ""
-        raise HomeAssistantError(f"Video nicht lesbar: {reason or 'kein Text gefunden'}. {hint}")
-    recipe = await _recipe_from_text(hass, str(data["text"]), str(data.get("image") or ""), ai_entities)
-    if data.get("spoken"):
+        data = await _ask_helper(session, helper, url, audio=False)
+    except HomeAssistantError as err:
+        raise HomeAssistantError(f"{err}. {hint}") from err
+    text, image = str(data.get("text") or ""), str(data.get("image") or "")
+    if data.get("recipe"):
+        try:
+            return await _recipe_from_text(hass, text, image, ai_entities)
+        except HomeAssistantError as err:
+            _LOGGER.debug("MC: Beschreibung reicht nicht: %s", err)
+
+    problem = ""
+    try:
+        heard = await _ask_helper(session, helper, url, audio=True)
+        if heard.get("spoken"):
+            text = str(heard.get("text") or "")
+        elif not speech:
+            raise HomeAssistantError("Für den Ton bitte in den Einstellungen der Integration eine Spracherkennung wählen")
+        else:
+            spoken = await _transcribe(hass, speech, base64.b64decode(heard.get("pcm") or ""))
+            text = f"{text}\n\nGesprochener Text:\n{spoken}"
+        recipe = await _recipe_from_text(hass, text, image, ai_entities)
         recipe.warnings.append("Teile stammen aus dem gesprochenen Ton – Mengen bitte mit dem Video vergleichen.")
-    return recipe
+        return recipe
+    except (HomeAssistantError, binascii.Error, TimeoutError) as err:
+        problem = str(err) or "Der Ton war nicht rechtzeitig abgeschrieben"
+        _LOGGER.debug("MC: Ton hilft nicht: %s", problem)
+    if data.get("recipe"):
+        return await _recipe_from_text(hass, text, image, ai_entities, missing_steps=True)
+    raise HomeAssistantError(f"Im Video wurde kein Rezept gefunden. {problem.rstrip('.')}. {hint}")
 
 
 async def _with_settings(hass: HomeAssistant, call: ServiceCall, recipe: Recipe) -> Recipe:
@@ -369,10 +457,19 @@ async def _with_settings(hass: HomeAssistant, call: ServiceCall, recipe: Recipe)
     return new
 
 
+async def _load_page(session: Any, url: str, headers: dict) -> tuple[int, str]:
+    try:
+        async with asyncio.timeout(30):
+            async with session.get(url, headers=headers) as resp:
+                return resp.status, await resp.text(errors="replace")
+    except (ClientError, OSError, TimeoutError, UnicodeError) as err:
+        raise HomeAssistantError("Die Seite ist nicht erreichbar") from err
+
+
 async def _recipe_from_url(hass, session, url: str, headers: dict, ai_entities: list[str]) -> Recipe:
     """Rezeptseite laden und lesen: Rezeptdaten, Artikel, verlinktes Rezept, KI."""
-    async with session.get(url, headers=headers) as resp:
-        ok, html = resp.status < 400, await resp.text()
+    status, html = await _load_page(session, url, headers)
+    ok = status < 400
     recipe: Recipe | None = None
     error = "Kein Rezept auf der Seite gefunden"
     try:
@@ -381,13 +478,13 @@ async def _recipe_from_url(hass, session, url: str, headers: dict, ai_entities: 
         error = str(err)
         # Video-Beiträge verlinken nur auf das eigentliche Rezept
         if linked := find_linked_recipe(html, url):
-            async with session.get(linked, headers=headers) as resp:
-                ok, html = resp.status < 400, await resp.text()
+            status, html = await _load_page(session, linked, headers)
+            ok = status < 400
             try:
                 recipe = from_html(html)
             except ValueError as err2:
                 error = str(err2)
-    if recipe is not None and recipe.groups and recipe.steps:
+    if recipe is not None and recipe.groups and recipe.steps and not (ai_entities and looks_merged(recipe)):
         return recipe
 
     if ok and ai_entities and not _is_cookidoo(url):
@@ -400,6 +497,8 @@ async def _recipe_from_url(hass, session, url: str, headers: dict, ai_entities: 
                 _LOGGER.warning("MC: Rezept per %s nicht lesbar: %s", entity_id, error)
     if recipe is not None:
         return recipe
+    if not ok:
+        error = f"Die Seite hat den Abruf abgelehnt (HTTP {status}). Kopiere den Rezepttext und füge ihn als Text ein."
     raise HomeAssistantError(error)
 
 
@@ -413,9 +512,10 @@ async def _ask_ai(hass: HomeAssistant, entity_id: str, task: str, instructions: 
     return (answer or {}).get("data")
 
 
-async def _recipe_from_ai(hass: HomeAssistant, entity_id: str, text: str, image: str) -> Recipe:
-    answer = await _ask_ai(hass, entity_id, "Rezept auslesen", build_instructions(text))
-    data, warnings = parse_answer(answer, text, image)
+async def _recipe_from_ai(hass: HomeAssistant, entity_id: str, text: str, image: str,
+                          missing_steps: bool = False) -> Recipe:
+    answer = await _ask_ai(hass, entity_id, "Rezept auslesen", build_instructions(text, missing_steps))
+    data, warnings = parse_answer(answer, text, image, missing_steps)
     recipe = from_schema_org(data)
     recipe.warnings = warnings + recipe.warnings
     return recipe
@@ -426,6 +526,14 @@ def _register_services(hass: HomeAssistant) -> None:
         return
 
     async def send_recipe(call: ServiceCall) -> ServiceResponse:
+        try:
+            return await send(call)
+        except HomeAssistantError as err:
+            if call.data[ATTR_RETURN_ERRORS] and call.return_response:
+                return {"error": str(err)}
+            raise
+
+    async def send(call: ServiceCall) -> ServiceResponse:
         account = _account(hass)
         client: McClient = account["client"]
 
@@ -433,6 +541,8 @@ def _register_services(hass: HomeAssistant) -> None:
             session = async_get_clientsession(hass)
             headers = {
                 "user-agent": "Mozilla/5.0 (Home Assistant)",
+                "accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+                "accept-language": "de-DE,de;q=0.9,en;q=0.7",
                 **cookidoo_headers_for_url(hass, url),
             }
             entities = _ai_entities(hass, call.data.get(ATTR_AI_TASK))
@@ -448,6 +558,7 @@ def _register_services(hass: HomeAssistant) -> None:
             raise HomeAssistantError("Bitte 'url', 'text' oder 'recipe' angeben")
 
         recipe = await _with_settings(hass, call, recipe)
+        fill_times(recipe)
 
         response = {
             "title": recipe.title,

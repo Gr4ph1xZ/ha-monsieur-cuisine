@@ -43,22 +43,26 @@ def fake(monkeypatch, caption, **info):
     return calls
 
 
-def test_caption_is_enough(monkeypatch):
-    calls = fake(monkeypatch, RECIPE)
-    assert helper.extract(URL) == {"title": "T", "text": RECIPE, "image": "https://x/y.jpg", "spoken": False}
-    assert calls == [False]
-
-
-def test_speech_only_when_needed(monkeypatch):
-    calls = fake(monkeypatch, "Lecker!")
-    with pytest.raises(helper.HelperError, match="keine Spracherkennung"):
-        helper.extract(URL)
-    monkeypatch.setattr(helper, "STT_URL", "https://stt")
+def test_caption_first(monkeypatch):
+    calls = fake(monkeypatch, RECIPE, image="data:image/jpeg;base64,AA==")
     result = helper.extract(URL)
-    assert result["spoken"] and "100 g Mehl" in result["text"] and calls[-2:] == [False, True]
+    assert result == {"title": "T", "text": f"T\n\n{RECIPE}", "image": "data:image/jpeg;base64,AA==", "recipe": True, "spoken": False}
+    assert calls == [False]
+    fake(monkeypatch, "Lecker!")
+    assert helper.extract(URL)["recipe"] is False
+
+
+def test_sound_on_request(monkeypatch):
+    calls = fake(monkeypatch, "Lecker!")
+    monkeypatch.setattr(helper, "to_pcm", lambda path: "AAAA")
+    result = helper.extract(URL, audio=True)
+    assert result["pcm"] == "AAAA" and result["spoken"] is False and calls == [True]
+    monkeypatch.setattr(helper, "STT_URL", "https://stt")
+    result = helper.extract(URL, audio=True)
+    assert result["spoken"] and "100 g Mehl" in result["text"] and "pcm" not in result
     fake(monkeypatch, "Lecker!", duration=5000)
     with pytest.raises(helper.HelperError, match="länger"):
-        helper.extract(URL)
+        helper.extract(URL, audio=True)
 
 
 def test_http(monkeypatch):
@@ -79,3 +83,24 @@ def test_http(monkeypatch):
     assert post(b"[]")[0] == 400
     assert post(json.dumps({"url": URL}).encode(), "text/plain")[0] == 404
     server.shutdown()
+
+
+def test_session_from_addon_options(monkeypatch, tmp_path):
+    options = tmp_path / "options.json"
+    monkeypatch.setattr(helper, "OPTIONS", options)
+    assert helper.session_cookies() == ""
+    options.write_text('{"instagram_sessionid": "12%3Aab-c"}')
+    assert helper.session_cookies().endswith("sessionid\t12%3Aab-c\n")
+    options.write_text(json.dumps({"instagram_sessionid": "x\n.evil\tTRUE"}))
+    assert helper.session_cookies() == ""
+
+
+def test_addon_version_matches_integration():
+    root = PATH.parents[1]
+    version = json.loads((root / "custom_components/monsieur_cuisine/manifest.json").read_text())["version"]
+    assert f'version: "{version}"' in (root / "video-helper/config.yaml").read_text()
+
+
+def test_error_names_the_right_platform():
+    assert "Instagram-Sitzung" in helper.explain("login required", URL)
+    assert "Instagram" not in helper.explain("Sign in to confirm you're not a bot. Use --cookies", "https://youtu.be/x")

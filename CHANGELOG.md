@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.12.0] – 2026-12-29
+### Added
+- The video helper is now a Home Assistant **add-on** in this repository; paste a video link and you are done.
+- Spoken recipes are transcribed with a speech-to-text entity of your choice, no extra key needed.
+- Videos that only list ingredients: the AI writes the preparation and says so clearly.
+- Articles with several recipes are read as one main recipe (needs an AI task); missing times are estimated from the steps.
+- WebP pictures are converted; pages that refuse access say so.
+- `send_recipe`: `return_errors` returns the reason instead of failing.
+
 ## [0.11.0] – 2026-12-29
 ### Added
 - `send_recipe` accepts free `text`, e.g. a copied Instagram caption (needs an AI task).

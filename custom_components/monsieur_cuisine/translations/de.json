@@ -31,12 +31,14 @@
         "data": {
           "ai_task": "KI für unklare Rezeptseiten",
           "add_settings": "Fehlende Maschinenstufen ergänzen",
-          "video_helper": "Adresse des Video-Dienstes"
+          "video_helper": "Adresse des Video-Dienstes",
+          "stt_entity": "Spracherkennung für Videos"
         },
         "data_description": {
           "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten.",
           "add_settings": "Nennt ein Rezept keine Stufen und Zeiten, schätzt die oben gewählte KI sie beim Senden. Das Rezept wird dafür an diese KI geschickt, Cookidoo-Rezepte nie. Beim ersten Kochen bitte dabeibleiben.",
-          "video_helper": "Nur für Links zu Instagram, TikTok oder YouTube. Beispiel: http://192.168.0.10:8787. Leer lassen, wenn du keinen betreibst (siehe Ordner video-helper im Projekt)."
+          "video_helper": "Nur für Links zu Instagram, TikTok oder YouTube. Das passende Add-on liegt im selben GitHub-Projekt. Beispiel: http://hostname-des-add-ons:8787. Leer lassen, wenn du keinen Video-Dienst nutzt.",
+          "stt_entity": "Wird nur benutzt, wenn das Rezept nicht in der Bildunterschrift steht. Der Ton des Videos geht dann an diesen Dienst."
         }
       }
     }
@@ -122,6 +124,10 @@
         "text": {
           "name": "Rezepttext",
           "description": "Freier Text mit dem Rezept, z. B. eine kopierte Bildunterschrift. Wird von der gewählten KI gelesen."
+        },
+        "return_errors": {
+          "name": "Fehler zurückgeben",
+          "description": "Liefert bei einem Fehler die Antwort „error“ mit dem Grund, statt abzubrechen. Praktisch für Skripte."
         }
       }
     },

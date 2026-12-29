@@ -10,7 +10,8 @@
     "http"
   ],
   "after_dependencies": [
-    "frontend"
+    "frontend",
+    "stt"
   ],
   "documentation": "https://github.com/Gr4ph1xZ/ha-monsieur-cuisine",
   "integration_type": "service",
@@ -19,5 +20,5 @@
   "requirements": [
     "grpcio>=1.60.0"
   ],
-  "version": "0.11.0"
+  "version": "0.12.0"
 }

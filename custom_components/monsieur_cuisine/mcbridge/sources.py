@@ -6,6 +6,7 @@ Mealie (Export/JSON-LD) liefern. Weitere Quellen bauen auf from_simple() auf.
 from __future__ import annotations
 
 import re
+from html import unescape
 from typing import Any, Iterable
 
 from .article import find_article_recipe
@@ -81,7 +82,7 @@ def from_schema_org(data: dict[str, Any]) -> Recipe:
     """Baut ein Recipe aus einem schema.org/Recipe-Objekt (JSON-LD)."""
     servings, unit = _servings(data.get("recipeYield"))
     r = Recipe(
-        title=str(data.get("name") or "Rezept")[:80],
+        title=re.sub(r"(?<=\brezept) rezept$", "", unescape(str(data.get("name") or "Rezept")).strip(), flags=re.I)[:80],
         description=str(data.get("description") or "")[:MAX_RECIPE_DESCRIPTION],
         servings=servings,
         serving_unit=unit,
@@ -213,4 +214,26 @@ def from_simple(title: str, steps: list[str], ingredients: list[dict[str, Any]],
     return r
 
 
-__all__ = ["from_schema_org", "from_simple", "from_html", "find_schema_recipe", "Ingredient"]
+_DURATION = re.compile(r"(\d+)(?:\s*(?:-|–|bis)\s*(\d+))?\s*(min|std|stunde)", re.I)
+
+
+def fill_times(r: Recipe) -> None:
+    """Fehlende Zeiten aus den Schritten schätzen (das Gerät verlangt welche)."""
+    if not r.ready_in_min:
+        total = sum(int(m[2] or m[1]) * (1 if m[3].lower() == "min" else 60)
+                    for s in r.steps for m in _DURATION.finditer(s.description or s.title))
+        total += sum(s.setting.time_s for s in r.steps if s.setting) // 60 if not total else 0
+        r.preparation_min = r.preparation_min or 10
+        r.ready_in_min = r.preparation_min + total
+        r.warnings.append("Zeiten nicht angegeben – aus den Schritten geschätzt.")
+    elif not r.preparation_min:
+        r.preparation_min = min(10, r.ready_in_min)
+
+
+def looks_merged(r: Recipe) -> bool:
+    """Artikel mit mehreren Rezepten: viele Zutaten, etliche davon doppelt."""
+    names = [i.name.lower() for g in r.groups for i in g.ingredients]
+    return len(r.groups) == 1 and len(names) >= 15 and len(names) - len(set(names)) >= 3
+
+
+__all__ = ["fill_times", "looks_merged", "from_schema_org", "from_simple", "from_html", "find_schema_recipe", "Ingredient"]

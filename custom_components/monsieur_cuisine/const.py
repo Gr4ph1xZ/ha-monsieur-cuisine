@@ -49,6 +49,8 @@ ATTR_URL = "url"
 ATTR_RECIPE = "recipe"
 ATTR_TEXT = "text"
 MAX_TEXT_INPUT = 20000
+# Fehler als Antwort {"error": …} statt als Ausnahme (für Skripte)
+ATTR_RETURN_ERRORS = "return_errors"
 ATTR_RECIPE_ID = "recipe_id"
 ATTR_DRY_RUN = "dry_run"
 # KI-Aufgaben (ai_task.*), die der Reihe nach versucht werden, wenn eine Seite
@@ -62,6 +64,8 @@ CONF_ADD_SETTINGS = "add_settings"
 # Adresse des optionalen Video-Dienstes (video-helper/), der Bildunterschrift
 # und gesprochenen Text eines Kurzvideos liefert
 CONF_VIDEO_HELPER = "video_helper"
+# Spracherkennung (stt.*) für Videos, in denen das Rezept nur gesprochen wird
+CONF_STT = "stt_entity"
 VIDEO_HOSTS = ("instagram.com", "tiktok.com", "youtube.com", "youtu.be")
 VIDEO_TIMEOUT = 300
 # Ersatzbild: Ohne Bild zeigt das Gerät ein Rezept nicht an

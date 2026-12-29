@@ -2,6 +2,7 @@ services:
   video-helper:
     build: .
     restart: unless-stopped
+    user: nobody
     ports:
       - "8787:8787"
     env_file:
