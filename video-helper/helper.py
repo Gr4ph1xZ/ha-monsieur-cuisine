@@ -1,7 +1,7 @@
 """Video-Dienst: Link zu einem Kurzvideo → Text mit dem Rezept.
 
 POST /extract {"url": "…"} → {"text", "image", "title", "recipe", "spoken"}
-POST /extract {"url": "…", "frames": true} → zusätzlich {"frames": [JPEG als base64]}
+POST /extract {"url": "…", "frames": true} → zusätzlich {"frames": […], "stills": […]} (JPEG als base64)
 
 Ohne ``audio`` wird nur die Beschreibung gelesen; ``recipe`` sagt, ob darin
 Mengenangaben stehen. Mit ``"audio": true`` kommt der Ton dazu: Entweder
@@ -9,6 +9,7 @@ schreibt ihn der Dienst selbst ab (STT_URL, OpenAI-kompatibel), oder der
 Aufrufer bekommt ihn als ``pcm`` (16 kHz, mono, 16 Bit, base64) und nutzt die
 Spracherkennung von Home Assistant. ``frames`` sind Bildbögen (je 2×2 Bilder)
 für Videos, in denen das Rezept nur eingeblendet wird. ``image`` ist eine data:-Adresse (JPEG).
+``stills`` sind dieselben Bilder einzeln und größer, für Rezept- und Schrittbilder.
 Es wird nichts dauerhaft gespeichert. Zum Ausprobieren auch als Befehl:
 
     python helper.py https://www.instagram.com/reel/…
@@ -207,6 +208,15 @@ def to_frames(path: Path, duration: float) -> list[str]:
     return sheets
 
 
+def to_stills(path: Path, duration: float) -> list[str]:
+    """Dieselben Zeitpunkte wie to_frames, aber einzeln und in voller Größe (höchstens 1080 breit)."""
+    step = max(1.0, (duration or MAX_FRAMES) / MAX_FRAMES)
+    subprocess.run([ffmpeg(), "-v", "error", "-i", str(path), "-an", "-vf", f"fps=1/{step:.3f},scale='min(1080,iw)':-2",
+                    "-frames:v", str(MAX_FRAMES), "-q:v", "3", str(path.parent / "einzel%02d.jpg")],
+                   capture_output=True, timeout=240, check=False)
+    return [base64.b64encode(p.read_bytes()).decode() for p in sorted(path.parent.glob("einzel*.jpg"))]
+
+
 def extract(url: str, audio: bool = False, frames: bool = False) -> dict:
     url = check_url(url)
     with _lock, tempfile.TemporaryDirectory() as folder:
@@ -225,7 +235,8 @@ def extract(url: str, audio: bool = False, frames: bool = False) -> dict:
         if media is None:
             raise HelperError("Das Video ließ sich nicht laden")
         if frames:
-            return {**result, "frames": to_frames(media, float(info.get("duration") or 0))}
+            seconds = float(info.get("duration") or 0)
+            return {**result, "frames": to_frames(media, seconds), "stills": to_stills(media, seconds)}
         sound = to_mp3(media)
         if not STT_URL:
             return {**result, "pcm": to_pcm(sound)}
