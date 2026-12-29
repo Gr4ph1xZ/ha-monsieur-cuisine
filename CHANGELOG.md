@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.15.1] – 2026-12-30
+### Fixed
+- Machine version: hot contents are never mixed at high speed, except for puréeing.
+- Pictures from videos: the best crop is chosen in a second look, so the dish is no longer cut off or hidden by captions.
+- Cooking guide: steps such as "mix everything" list all remaining ingredients.
+
 ## [0.15.0] – 2026-12-30
 ### Added
 - **Cooking guide** for the classic version: full screen, one step at a time, made for a tablet or fridge display. Large text, step picture, temperature and heat highlighted, timers with one tap, and the ingredients needed for each step. Swipe or tap to move on; the screen stays on, and you can continue after closing.
