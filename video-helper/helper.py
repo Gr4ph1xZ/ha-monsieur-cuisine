@@ -4,7 +4,8 @@ POST /extract {"url": "…"} → {"text", "image", "title", "recipe", "spoken"}
 POST /extract {"url": "…", "frames": true} → zusätzlich {"frames": […], "stills": […]} (JPEG als base64)
 
 Ohne ``audio`` wird nur die Beschreibung gelesen; ``recipe`` sagt, ob darin
-Mengenangaben stehen. Mit ``"audio": true`` kommt der Ton dazu: Entweder
+Mengenangaben stehen. POST /video {"url": "…"} liefert das Video selbst (MP4 mit
+Ton, höchstens MAX_VIDEO_MB), damit man es zum Rezept aufheben kann. Mit ``"audio": true`` kommt der Ton dazu: Entweder
 schreibt ihn der Dienst selbst ab (STT_URL, OpenAI-kompatibel), oder der
 Aufrufer bekommt ihn als ``pcm`` (16 kHz, mono, 16 Bit, base64) und nutzt die
 Spracherkennung von Home Assistant. ``frames`` sind Bildbögen (je 2×2 Bilder)
@@ -41,6 +42,10 @@ STT_LANGUAGE = os.environ.get("STT_LANGUAGE", "")
 COOKIES = os.environ.get("COOKIES_FILE", "/data/cookies.txt")
 OPTIONS = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))  # Einstellungen des Add-ons
 MAX_PCM_SECONDS = 600
+MAX_VIDEO_MB = int(os.environ.get("MAX_VIDEO_MB", "150"))
+# H.264 und AAC spielt jeder Browser ab, auch der im Kühlschrank
+WATCHABLE = ("bv*[vcodec^=avc][height<=1280][width<=1280]+ba[ext=m4a]/b[vcodec^=avc][height<=1280][width<=1280]/"
+             "b[vcodec^=h264]/b[ext=mp4]/b")
 MAX_FRAMES = 40  # ergibt höchstens 10 Bögen
 
 _AMOUNT = re.compile(
@@ -120,7 +125,7 @@ def _thumbnail(ydl, info: dict) -> str:
         return ""
 
 
-def _download(url: str, folder: str, audio: bool, video: bool = False) -> dict:
+def _download(url: str, folder: str, audio: bool, video: bool = False, watch: bool = False) -> dict:
     yt_dlp = _package("yt_dlp")
 
     options = {"quiet": True, "no_warnings": True, "noplaylist": True, "noprogress": True, "socket_timeout": 20,
@@ -137,7 +142,9 @@ def _download(url: str, folder: str, audio: bool, video: bool = False) -> dict:
         options["cookiefile"] = str(copy)
     if audio or video:
         options["match_filter"] = yt_dlp.utils.match_filter_func(f"duration <=? {MAX_SECONDS}")
-    if video:
+    if watch:
+        options.update(format=WATCHABLE, merge_output_format="mp4", max_filesize=MAX_VIDEO_MB * 1_000_000)
+    elif video:
         options["format_sort"] = ["res:720"]  # reicht für Schrift im Bild
     elif audio:
         # manche Plattformen bieten nur Bild und Ton zusammen an
@@ -243,6 +250,19 @@ def extract(url: str, audio: bool = False, frames: bool = False) -> dict:
         return {**result, "text": f"{caption}\n\nGesprochener Text:\n{transcribe(sound)}".strip(), "spoken": True}
 
 
+def fetch_video(url: str, folder: str) -> Path:
+    """Video zum Ansehen laden → Pfad der MP4-Datei."""
+    info = _download(check_url(url), folder, False, True, watch=True)
+    if (info.get("duration") or 0) > MAX_SECONDS:
+        raise HelperError(f"Das Video ist länger als {MAX_SECONDS // 60} Minuten")
+    found = next((p for p in sorted(Path(folder).iterdir()) if p.suffix == ".mp4"), None)
+    if found is None:
+        raise HelperError(f"Das Video ist zu groß (über {MAX_VIDEO_MB} MB) oder in keinem abspielbaren Format")
+    if found.stat().st_size > MAX_VIDEO_MB * 1_000_000:
+        raise HelperError(f"Das Video ist größer als {MAX_VIDEO_MB} MB")
+    return found
+
+
 class Handler(BaseHTTPRequestHandler):
     def _reply(self, status: int, data: dict) -> None:
         body = json.dumps(data, ensure_ascii=False).encode()
@@ -255,13 +275,29 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self._reply(200 if self.path == "/health" else 404, {"ok": self.path == "/health"})
 
+    def _send_video(self, url: str) -> None:
+        with _lock, tempfile.TemporaryDirectory() as folder:
+            path = fetch_video(url, folder)
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(path.stat().st_size))
+            self.end_headers()
+            with path.open("rb") as file:
+                try:
+                    shutil.copyfileobj(file, self.wfile)
+                except OSError as err:  # Antwort läuft schon, eine Fehlermeldung ginge ins Video
+                    print(f"Übertragung abgebrochen: {err}", file=sys.stderr)
+                    self.close_connection = True
+
     def do_POST(self) -> None:
         # application/json erzwingt bei Browsern eine Vorabfrage: fremde Webseiten kommen so nicht durch
-        if self.path != "/extract" or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/extract", "/video") or "application/json" not in (self.headers.get("Content-Type") or ""):
             return self._reply(404, {"error": "Unbekannte Anfrage"})
         try:
             size = int(self.headers.get("Content-Length") or 0)
             data = json.loads(self.rfile.read(min(size, 10000)))
+            if self.path == "/video":
+                return self._send_video(data.get("url", ""))
             self._reply(200, extract(data.get("url", ""), data.get("audio") is True, data.get("frames") is True))
         except HelperError as err:
             self._reply(422, {"error": str(err)})
