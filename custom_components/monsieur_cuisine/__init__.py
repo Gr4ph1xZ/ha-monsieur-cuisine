@@ -8,7 +8,7 @@ import logging
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.helpers.typing import ConfigType
@@ -135,7 +135,16 @@ def _register_services(hass: HomeAssistant) -> None:
         return
 
     async def send_recipe(call: ServiceCall) -> ServiceResponse:
-        entries = list(hass.data.get(DOMAIN, {}).values())
+        # hass.data[DOMAIN] hält neben den Eintrags-Daten (je entry_id) auch
+        # eigene Marker wie DATA_VIEW_REGISTERED (siehe http.ensure_views) im
+        # selben Dict. list(...values())[0] konnte also je nach Einfüge-
+        # reihenfolge diesen Marker statt der Eintrags-Daten treffen.
+        domain_data = hass.data.get(DOMAIN, {})
+        entries = [
+            domain_data[entry.entry_id]
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            if entry.state is ConfigEntryState.LOADED and entry.entry_id in domain_data
+        ]
         if not entries:
             raise HomeAssistantError("Monsieur Cuisine ist nicht eingerichtet")
         client: McClient = entries[0]["client"]
@@ -160,6 +169,14 @@ def _register_services(hass: HomeAssistant) -> None:
                 for s in recipe.steps
             ],
             "warnings": recipe.warnings,
+            # Flache Zutatenliste (Gruppen eingeebnet) fuers automatische
+            # Uebertragen in externe Einkaufslisten (z. B. Bring!) durch eine
+            # Automation, die diesen Service mit return_response aufruft.
+            "ingredients": [
+                {"name": i.name, "amount": i.amount, "unit": i.unit}
+                for g in recipe.groups
+                for i in g.ingredients
+            ],
         }
         if call.data[ATTR_DRY_RUN]:
             response["preview"] = recipe.preview()
