@@ -67,6 +67,12 @@ def test_unnamed_ingredients_are_not_forgotten():
     assert add_missing_scales(base) == 0 and "Mehl kommt in keinem" in base.warnings[-1]
 
 
+def test_missing_umlauts_do_not_double_a_step():
+    base = Recipe(title="Brot", groups=[IngredientGroup("Zutaten", [Ingredient("Streukase nach Wahl", "50", "g")])], steps=[
+        Step("Streukäse einwiegen", "50 g Streukäse einwiegen.", MachineSetting(mode="scale", weight=50))])
+    assert add_missing_scales(base) == 0
+
+
 def test_airfryer_recipe_uses_the_scale():
     base = Recipe(title="Airfryer Brot", groups=[IngredientGroup("Zutaten", [Ingredient("Skyr", "150", "g")])],
                   steps=[Step("Mischen", "Skyr verrühren und 8 Minuten backen.")])
