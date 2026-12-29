@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.13.2] – 2026-12-30
+### Fixed
+- Ingredients are no longer dropped because of singular/plural or missing umlauts in the source, and each is listed once.
+- A note appears when a source gives no amounts at all.
+
 ## [0.13.1] – 2026-12-29
 ### Fixed
 - Video add-on: starts at once and loads its parts in the background, most important first. Slow connections no longer lose the download; until it is ready, the card says so.
