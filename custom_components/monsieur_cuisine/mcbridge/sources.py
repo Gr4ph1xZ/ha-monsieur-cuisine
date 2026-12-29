@@ -60,14 +60,44 @@ def from_schema_org(data: dict[str, Any]) -> Recipe:
         preparation_min=_iso_minutes(data.get("prepTime")),
         ready_in_min=_iso_minutes(data.get("totalTime")) or _iso_minutes(data.get("cookTime")),
     )
-    r.groups.append(IngredientGroup(
-        name="Zutaten",
-        ingredients=[parse_ingredient_line(str(x)) for x in data.get("recipeIngredient") or []],
-    ))
+    r.groups.extend(_ingredient_groups(data.get("recipeIngredient") or []))
     for text in _instruction_texts(data.get("recipeInstructions")):
         r.steps.extend(translate_step(text, r.warnings))
     _nutrition(r, data.get("nutrition") or {})
     return r
+
+
+# Viele Rezeptseiten (z. B. Chefkoch) packen Zwischenüberschriften wie
+# "Für den Teig:" direkt mit als Eintrag in recipeIngredient statt in eine
+# eigene Struktur. Ohne Menge und mit Doppelpunkt am Ende ist das praktisch
+# nie eine echte Zutat ("Salz" oder "Pfeffer nach Geschmack" haben zwar auch
+# keine Menge, aber keinen Doppelpunkt) – daraus wird eine neue Zutatengruppe
+# statt einer Zutat mit leerer Menge.
+_HEADING = re.compile(r"^(?P<name>(?!\d)[^\d:]{1,60}):\s*$")
+
+
+def _ingredient_groups(lines: list[Any]) -> list[IngredientGroup]:
+    """Flache recipeIngredient-Liste → Zutatengruppen, Überschriften erkannt."""
+    groups: list[IngredientGroup] = [IngredientGroup(name="Zutaten")]
+    renamed_first = False
+    for raw in lines:
+        line = str(raw).strip()
+        if not line:
+            continue
+        m = _HEADING.match(line)
+        if m:
+            heading = m.group("name").strip()
+            if not renamed_first and not groups[0].ingredients:
+                # Steht die Überschrift ganz am Anfang, ersetzt sie nur den
+                # generischen Namen der ersten Gruppe statt eine leere
+                # Gruppe zu erzeugen.
+                groups[0].name = heading
+            else:
+                groups.append(IngredientGroup(name=heading))
+            renamed_first = True
+            continue
+        groups[-1].ingredients.append(parse_ingredient_line(line))
+    return [g for g in groups if g.ingredients]
 
 
 def find_schema_recipe(html: str) -> dict[str, Any] | None:
