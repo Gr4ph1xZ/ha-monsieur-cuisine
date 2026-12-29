@@ -57,7 +57,7 @@ Antworte ausschließlich mit {"steps": [...]} als JSON-Objekt, ohne Erklärung. 
 {"title": "...", "text": "...", "setting": null oder Einstellung, "von": Nummer des Originalschritts ab 1}
 Ziel: Die Maschine übernimmt so viel wie sinnvoll möglich – abwiegen, zerkleinern, anbraten, kochen, rühren, kneten, pürieren.
 Regeln:
-- Jede Zutat, die in Gramm angegeben ist (ab 5 g), bekommt einen eigenen Schritt mit "setting": {"weight": Gramm}, auf 5 g gerundet, direkt bevor sie gebraucht wird. Das gilt auch für Flüssigkeiten und für Zutaten, die danach in eine Pfanne, Schüssel oder auf ein Blech kommen.
+- Jede Zutat, die in Gramm angegeben ist (ab 5 g), bekommt einen eigenen Schritt mit "setting": {"weight": Gramm}, auf 5 g gerundet, direkt bevor sie gebraucht wird. Gewogen wird direkt im Mixbehälter: Einwiegen ist zugleich Zugeben, also kein weiterer Schritt "zugeben". Das gilt auch für Flüssigkeiten und für Zutaten, die danach in eine Pfanne, Schüssel oder auf ein Blech kommen.
 - Mengen in EL, TL, Prisen und Stück ohne Waage zugeben ("setting": null).
 - Zerkleinern, Mixen, Rühren, Kneten, Anbraten, Kochen, Köcheln: "setting": {"time_s": Sekunden, "temperature": 0 bis 130, "speed": 0 bis 10, "reverse": true/false}. Nur ganze Zahlen, ohne Erhitzen temperature 0. Zwiebeln, Knoblauch und Karotten zerkleinert das eingebaute Messer der Maschine, in groben Stücken hineingeben.
 - Backofen, Airfryer, Kühlschrank und Belegen: "setting": null. Nichts davon weglassen.
@@ -66,6 +66,7 @@ Regeln:
 - Grenzen: reverse nur bis Stufe 3. Rühraufsatz höchstens Stufe 4. Kneten höchstens 240 Sekunden. Über 60 °C höchstens Stufe 3. Höchstens 3 Liter Inhalt, beim Anbraten höchstens 500 g.
 - Richtwerte: Zwiebeln zerkleinern 5 s Stufe 5; Karotten 8 s Stufe 5; Käse reiben 15 s Stufe 8; anbraten 180 s 120 °C Stufe 1; Suppe und Soße kochen 100 °C Stufe 1 reverse; heiß pürieren in Stufen 30 s Stufe 8 ohne Erhitzen, Messbecher einsetzen; Butter und Zucker cremig 60 s Stufe 4; Rührteig 30 s Stufe 4; Hefeteig 120 s Stufe 3; Creme verrühren 20 s Stufe 3; Sahne oder Eischnee mit Rühraufsatz Stufe 4 mit Sicht; Stückiges unterheben 15 s Stufe 2 reverse.
 - Der Rühraufsatz ist nur für Sahne, Eischnee und Cremes. Nie damit zerkleinern, hacken, kneten oder anbraten. Wird er gebraucht, nenne das Einsetzen und Entfernen im "text", sonst erwähne ihn nicht.
+- Zutaten, die gleich behandelt werden (z. B. Zwiebel, Knoblauch und Karotte zerkleinern), zusammen verarbeiten. Zeiten nennen statt "regelmäßig umrühren": Rühren übernimmt die Maschine beim Kochen.
 - Gewürze und Kleinmengen, die zusammen hineinkommen, in einem Schritt. Kein Schritt nur zum Servieren, keine Angaben zu Vorbereitungs- oder Gesamtzeit.
 """
 
@@ -308,6 +309,18 @@ def _keyword(name: str) -> str:
     nouns = re.findall(r"\b[A-ZÄÖÜ][a-zäöüß]{2,}", base) or re.findall(r"[^\W\d_]{3,}", base)
     word = max(nouns, key=len).lower() if nouns else ""
     return re.sub(r"(en|er|es|n|e|s)$", "", word) if len(word) > 5 else word
+
+
+def uses(r: Recipe, texts: list[str]) -> list[list[str]]:
+    """Je Schritt die Zutaten, die dort zum ersten Mal vorkommen."""
+    out: list[list[str]] = [[] for _ in texts]
+    low = [t.lower() for t in texts]
+    for i in (i for g in r.groups for i in g.ingredients):
+        word = _keyword(i.name)
+        place = next((n for n, t in enumerate(low) if word and re.search(rf"\b{re.escape(word)}|{re.escape(word)}\w{{0,2}}\b", t)), None)
+        if place is not None:
+            out[place].append(_ingredient(i))
+    return out
 
 
 def add_missing_scales(r: Recipe) -> int:
