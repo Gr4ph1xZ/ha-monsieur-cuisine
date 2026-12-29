@@ -13,23 +13,31 @@ from homeassistant.helpers import config_validation as cv
 from .const import (
     ATTR_ADD_SETTINGS,
     ATTR_AI_TASK,
+    ATTR_DRY_RUN,
     ATTR_INSTRUCTION,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
+    ATTR_SELECTED,
+    ATTR_URL,
     CONF_SHOPPING,
     CONF_STT,
+    DATA_EXTRAS,
     DOMAIN,
+    SERVICE_CREATE_VERSIONS,
     SERVICE_DELETE_RECIPE,
     SERVICE_GET_RECIPE,
     SERVICE_LIST_RECIPES,
+    SERVICE_REFRESH_PICTURES,
     SERVICE_SHOPPING,
     SERVICE_SUGGEST_CHANGE,
     SERVICE_UPDATE_RECIPE,
 )
+from .extras import Extras, basis
 from .mcbridge import build_payload, recipe_from_api
 from .mcbridge.client import McApiError
 from .mcbridge.models import Recipe
-from .mcbridge.shopping import plan
+from .mcbridge.shopping import learn, plan, suggestions
+from .mcbridge.translator import make_title
 from .mcbridge.edit import (
     MAX_WISH,
     adapted,
@@ -37,6 +45,8 @@ from .mcbridge.edit import (
     build_change_instructions,
     changes,
     from_edit,
+    has_machine_steps,
+    made_classic,
     not_editable,
     parse_change,
     summary,
@@ -72,9 +82,14 @@ async def list_recipes(client: Any) -> dict[str, Any]:
     return {"recipes": sorted(recipes, key=lambda r: r["updated"], reverse=True)}
 
 
-async def get_recipe(client: Any, recipe_id: int) -> dict[str, Any]:
+def _extras(hass: HomeAssistant) -> Extras:
+    return hass.data[DOMAIN][DATA_EXTRAS]
+
+
+async def get_recipe(hass: HomeAssistant, client: Any, recipe_id: int) -> dict[str, Any]:
     data = await _load(client, recipe_id)
-    return {**summary(data), "not_editable": not_editable(data), "recipe": to_edit(recipe_from_api(data))}
+    recipe = recipe_from_api(data)
+    return {**summary(data), "not_editable": not_editable(data), "recipe": to_edit(recipe), **_extras(hass).view(recipe_id, recipe)}
 
 
 async def update_recipe(client: Any, recipe_id: int, edit: dict[str, Any]) -> dict[str, Any]:
@@ -91,17 +106,65 @@ async def update_recipe(client: Any, recipe_id: int, edit: dict[str, Any]) -> di
     return {"recipe_id": recipe_id, "title": new.title, "changes": diff, "warnings": new.warnings}
 
 
+async def ask_version(base: Recipe, entities: list[str], ask: Any, classic: bool = False) -> Recipe:
+    """Maschinen- oder klassische Version schreiben lassen. Bei Fehlern darf jede KI einmal nachbessern."""
+    if not entities:
+        raise HomeAssistantError("Bitte zuerst in den Einstellungen der Integration eine KI auswählen.")
+    error = ""
+    for entity_id in entities:
+        problem = ""
+        for _ in range(2):
+            try:
+                answer = await ask(entity_id, "Rezept umschreiben", build_adapt_instructions(to_edit(base), classic, problem))
+                return made_classic(answer, base) if classic else adapted(answer, base)
+            except ValueError as err:
+                error = problem = str(err)[:200]
+                _LOGGER.warning("MC: Version von %s unbrauchbar: %s", entity_id, error)
+            except (HomeAssistantError, TimeoutError) as err:
+                error = str(err) or "Die KI hat nicht rechtzeitig geantwortet"
+                _LOGGER.warning("MC: Keine Version von %s: %s", entity_id, error)
+                break
+    raise HomeAssistantError(f"Die KI hat keine brauchbare Version geliefert: {error}")
+
+
+async def create_classic(machine: Recipe, entities: list[str], ask: Any) -> Recipe:
+    return await ask_version(machine, entities, ask, classic=True)
+
+
+async def create_versions(hass: HomeAssistant, client: Any, recipe_id: int, entities: list[str], ask: Any) -> dict[str, Any]:
+    """Einem vorhandenen Rezept die fehlende Version geben. Der bisherige Text bleibt als klassische Version erhalten."""
+    data = await _load_editable(client, recipe_id)
+    recipe, extras = recipe_from_api(data), _extras(hass)
+    entry = extras.get(recipe_id)
+    if entry.get("private"):
+        raise HomeAssistantError("Cookidoo-Rezepte werden nie an eine KI geschickt, deshalb gibt es hier nur eine Version.")
+    for step in recipe.steps:
+        if step.title.endswith("…") and step.description:  # von früheren Versionen abgeschnitten
+            step.title = make_title(step.description)
+    if has_machine_steps(recipe):
+        machine, classic = recipe, await create_classic(recipe, entities, ask)
+    else:
+        classic = recipe
+        if entry.get("classic") and entry.get("basis") == basis(recipe):
+            classic = from_edit({"steps": [{**s, "setting": None} for s in entry["classic"]]}, recipe)
+        machine = await ask_version(classic, entities, ask)
+        await client.update_recipe(recipe_id, build_payload(machine, status=data["status"], existing=data))
+    await extras.set_versions(recipe_id, machine, classic)
+    return {**await get_recipe(hass, client, recipe_id), "warnings": machine.warnings}
+
+
 async def change_with_ai(old: Recipe, wish: str | None, entities: list[str], ask: Any) -> Recipe:
     """KI der Reihe nach fragen. Ohne Wunsch: Maschinenstufen ergänzen."""
     if not entities:
         raise HomeAssistantError("Bitte zuerst in den Einstellungen der Integration eine KI auswählen.")
-    edit = to_edit(old)
-    instructions = build_change_instructions(edit, wish) if wish else build_adapt_instructions(edit)
+    if not wish:
+        return await ask_version(old, entities, ask)
+    instructions = build_change_instructions(to_edit(old), wish)
     error = ""
     for entity_id in entities:
         try:
             answer = await ask(entity_id, "Rezept ändern", instructions)
-            return from_edit(parse_change(answer), old) if wish else adapted(answer, old)
+            return from_edit(parse_change(answer), old)
         except (ValueError, HomeAssistantError, TimeoutError) as err:
             error = str(err) or "Die KI hat nicht rechtzeitig geantwortet"
             _LOGGER.warning("MC: Änderungsvorschlag von %s unbrauchbar: %s", entity_id, error)
@@ -119,19 +182,29 @@ def _option(hass: HomeAssistant, key: str) -> str:
     return next((e.options[key] for e in hass.config_entries.async_entries(DOMAIN) if e.options.get(key)), "")
 
 
-async def put_on_list(hass: HomeAssistant, title: str, ingredients: list[dict[str, Any]]) -> int:
-    """Zutaten auf die gewählte Einkaufsliste setzen, Vorhandenes ergänzen → Anzahl geänderter Artikel."""
+async def _open_items(hass: HomeAssistant) -> tuple[str, list[dict[str, Any]], bool]:
+    """→ (Liste, offene Einträge, ob die Liste Beschreibungen kennt)."""
     entity_id = _option(hass, CONF_SHOPPING)
     if not entity_id:
         raise HomeAssistantError("Bitte zuerst in den Einstellungen der Integration eine Einkaufsliste auswählen.")
     state = hass.states.get(entity_id)
     if state is None or state.state == "unavailable":
         raise HomeAssistantError(f"Die Einkaufsliste {entity_id} ist nicht verfügbar")
-    target = {"entity_id": entity_id}
-    answer = await hass.services.async_call("todo", "get_items", {**target, "status": ["needs_action"]},
+    answer = await hass.services.async_call("todo", "get_items", {"entity_id": entity_id, "status": ["needs_action"]},
                                             blocking=True, return_response=True)
-    items = ((answer or {}).get(entity_id) or {}).get("items") or []
-    notes = int(state.attributes.get("supported_features") or 0) & 64  # Liste kennt Beschreibungen
+    return entity_id, ((answer or {}).get(entity_id) or {}).get("items") or [], bool(
+        int(state.attributes.get("supported_features") or 0) & 64)
+
+
+async def preselected(hass: HomeAssistant, ingredients: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Ohne eigene Auswahl: alles außer Vorräten wie Öl, Salz und Gewürzen."""
+    return [i for i in suggestions([], ingredients, _extras(hass).skipped) if i["selected"]]
+
+
+async def put_on_list(hass: HomeAssistant, title: str, ingredients: list[dict[str, Any]]) -> int:
+    """Zutaten auf die gewählte Einkaufsliste setzen, Vorhandenes ergänzen → Anzahl geänderter Artikel."""
+    entity_id, items, notes = await _open_items(hass)
+    target = {"entity_id": entity_id}
     todo = plan(items, title, ingredients)
     if not notes:
         # Schon vorhandene Artikel lassen sich ohne Notiz nicht ergänzen
@@ -145,20 +218,34 @@ async def put_on_list(hass: HomeAssistant, title: str, ingredients: list[dict[st
     return len(todo)
 
 
-async def shop_recipe(hass: HomeAssistant, client: Any, recipe_id: int) -> dict[str, Any]:
-    recipe = recipe_from_api(await _load(client, recipe_id))
-    count = await put_on_list(hass, recipe.title, [
-        {"name": i.name, "amount": i.amount, "unit": i.unit} for g in recipe.groups for i in g.ingredients])
-    return {"recipe_id": recipe_id, "title": recipe.title, "items": count}
+async def shop_recipe(hass: HomeAssistant, client: Any, recipe_id: int, selected: list[int] | None, dry_run: bool) -> dict[str, Any]:
+    """``selected``: Nummern der gewünschten Zutaten ab 0. Ohne Angabe alles außer Vorräten."""
+    recipe, extras = recipe_from_api(await _load(client, recipe_id)), _extras(hass)
+    ingredients = [{"name": i.name, "amount": i.amount, "unit": i.unit} for g in recipe.groups for i in g.ingredients]
+    result = {"recipe_id": recipe_id, "title": recipe.title}
+    if dry_run:
+        _, items, _ = await _open_items(hass)
+        return {**result, "ingredients": suggestions(items, ingredients, extras.skipped)}
+    if selected is None:
+        chosen = await preselected(hass, ingredients)
+    else:
+        numbers = {n for n in selected if n < len(ingredients)}
+        chosen = [ingredients[n] for n in sorted(numbers)]
+    count = await put_on_list(hass, recipe.title, chosen)
+    if selected is not None:
+        await extras.set_skipped(learn(ingredients, numbers, extras.skipped))
+    return {**result, "items": count}
 
 
-async def delete_recipe(client: Any, recipe_id: int) -> dict[str, Any]:
+async def delete_recipe(hass: HomeAssistant, client: Any, recipe_id: int) -> dict[str, Any]:
     data = await _load(client, recipe_id)
     await client.delete_recipe(recipe_id)
+    await _extras(hass).remove(recipe_id)
     return {"recipe_id": recipe_id, "title": summary(data)["title"], "deleted": True}
 
 
-def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any, ask_ai: Any) -> None:
+def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any, ask_ai: Any,
+                             video_pictures: Any, can_see: Any) -> None:
     def register(name: str, schema: dict, action: Any, response: SupportsResponse, writes: bool = False) -> None:
         async def handler(call: ServiceCall) -> ServiceResponse:
             data = account(hass)
@@ -178,18 +265,64 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
     async def listing(client: Any) -> dict[str, Any]:
         # Damit die Karte nur zeigt, was eingerichtet ist
         return {**await list_recipes(client), "features": {
-            "ai": bool(ai_entities(hass, None)), "speech": _option(hass, CONF_STT), "shopping_list": bool(_option(hass, CONF_SHOPPING))}}
+            "ai": bool(ai_entities(hass, None)), "speech": _option(hass, CONF_STT), "shopping_list": bool(_option(hass, CONF_SHOPPING)),
+            "pictures": can_see()}}
+
+    async def update(client: Any, data: dict[str, Any]) -> dict[str, Any]:
+        recipe_id = data[ATTR_RECIPE_ID]
+        result = await update_recipe(client, recipe_id, data[ATTR_RECIPE])
+        entities, entry = ai_entities(hass, None), _extras(hass).get(recipe_id)
+        if result["changes"] and entry.get("classic") and entities:
+            full = await get_recipe(hass, client, recipe_id)
+            if full["outdated"] and any(s["setting"] and "weight" not in s["setting"] for s in full["recipe"]["steps"]):
+                # Andere Zutaten: klassische Version nebenbei nachziehen, das Speichern soll nicht warten
+                hass.async_create_background_task(renew(client, recipe_id, entities), f"{DOMAIN} classic {recipe_id}")
+        return result
+
+    async def renew(client: Any, recipe_id: int, entities: list[str]) -> None:
+        try:
+            await create_versions(hass, client, recipe_id, entities, ask)
+        except (HomeAssistantError, McApiError) as err:
+            _LOGGER.warning("MC: Klassische Version von %s nicht erneuert: %s", recipe_id, err)
+
+    async def pictures(client: Any, data: dict[str, Any]) -> dict[str, Any]:
+        recipe_id, extras = data[ATTR_RECIPE_ID], _extras(hass)
+        current = await _load_editable(client, recipe_id)
+        recipe = recipe_from_api(current)
+        shown = extras.view(recipe_id, recipe)
+        url = data.get(ATTR_URL) or shown["video"]
+        if not url:
+            raise HomeAssistantError("Bitte den Link zum Video angeben")
+        fits = shown["classic"] and not shown["outdated"]
+        steps = from_edit({"steps": [{"title": s["title"], "text": s["text"], "setting": None} for s in shown["classic"]]},
+                          recipe) if fits else recipe
+        images, found = await video_pictures(steps, url)
+        if images:
+            await client.update_recipe(recipe_id, build_payload(
+                recipe, status=current["status"], existing=current,
+                details_image=images["detailsImage"], thumbnail=images["thumbnail"]))
+        if fits and any(found):
+            await extras.set_pictures(recipe_id, found)
+        await extras.put(recipe_id, video=url)
+        return {**await get_recipe(hass, client, recipe_id), "cover_changed": bool(images),
+                "step_pictures": sum(map(bool, found)) if fits else 0}
 
     register(SERVICE_LIST_RECIPES, {}, lambda c, d: listing(c), SupportsResponse.ONLY)
-    register(SERVICE_SHOPPING, _ID, lambda c, d: shop_recipe(hass, c, d[ATTR_RECIPE_ID]), SupportsResponse.OPTIONAL)
-    register(SERVICE_GET_RECIPE, _ID, lambda c, d: get_recipe(c, d[ATTR_RECIPE_ID]), SupportsResponse.ONLY)
+    register(SERVICE_SHOPPING, {**_ID, vol.Optional(ATTR_SELECTED): [vol.All(vol.Coerce(int), vol.Range(min=0))],
+                                vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean},
+             lambda c, d: shop_recipe(hass, c, d[ATTR_RECIPE_ID], d.get(ATTR_SELECTED), d[ATTR_DRY_RUN]), SupportsResponse.OPTIONAL)
+    register(SERVICE_CREATE_VERSIONS, {**_ID, vol.Optional(ATTR_AI_TASK): cv.entities_domain("ai_task")},
+             lambda c, d: create_versions(hass, c, d[ATTR_RECIPE_ID], ai_entities(hass, d.get(ATTR_AI_TASK)), ask),
+             SupportsResponse.OPTIONAL, writes=True)
+    register(SERVICE_REFRESH_PICTURES, {**_ID, vol.Optional(ATTR_URL): cv.url}, pictures, SupportsResponse.OPTIONAL, writes=True)
+    register(SERVICE_GET_RECIPE, _ID, lambda c, d: get_recipe(hass, c, d[ATTR_RECIPE_ID]), SupportsResponse.ONLY)
     register(SERVICE_UPDATE_RECIPE, {**_ID, vol.Required(ATTR_RECIPE): dict},
-             lambda c, d: update_recipe(c, d[ATTR_RECIPE_ID], d[ATTR_RECIPE]), SupportsResponse.OPTIONAL, writes=True)
+             update, SupportsResponse.OPTIONAL, writes=True)
     register(SERVICE_SUGGEST_CHANGE,
              {**_ID, vol.Exclusive(ATTR_INSTRUCTION, "wunsch"): vol.All(cv.string, vol.Length(min=1, max=MAX_WISH)),
               vol.Exclusive(ATTR_ADD_SETTINGS, "wunsch"): cv.boolean,
               vol.Optional(ATTR_AI_TASK): cv.entities_domain("ai_task")},
              lambda c, d: suggest_change(c, d[ATTR_RECIPE_ID], _wish(d),
                                          ai_entities(hass, d.get(ATTR_AI_TASK)), ask), SupportsResponse.ONLY)
-    register(SERVICE_DELETE_RECIPE, _ID, lambda c, d: delete_recipe(c, d[ATTR_RECIPE_ID]),
+    register(SERVICE_DELETE_RECIPE, _ID, lambda c, d: delete_recipe(hass, c, d[ATTR_RECIPE_ID]),
              SupportsResponse.OPTIONAL, writes=True)

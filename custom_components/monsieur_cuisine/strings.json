@@ -30,7 +30,7 @@
         "description": "Recipe pages are normally read without AI. Only when a page has no readable recipe is its text sent to the AI tasks chosen here, in order, until one answers. With nothing selected, no AI is ever used. Cookidoo pages are never sent to an AI.",
         "data": {
           "ai_task": "AI for unclear recipe pages",
-          "add_settings": "Add missing machine settings",
+          "two_versions": "Save recipes in two versions",
           "video_helper": "Video helper address",
           "stt_entity": "Speech recognition",
           "vision_ai": "AI with image recognition",
@@ -38,7 +38,7 @@
         },
         "data_description": {
           "ai_task": "AI tasks come from other integrations, e.g. OpenAI, Google Gemini or Ollama. First selected = asked first. Pick an AI task without tools (no access to Home Assistant): the text comes from third-party websites.",
-          "add_settings": "If a recipe names no speeds and times, the AI chosen above estimates them when sending. The recipe is sent to that AI, Cookidoo recipes never are. Please stay with the machine the first time.",
+          "two_versions": "Every new recipe is then available for the machine (with scale, times and speeds) and as a classic version by hand. The missing version is written by the AI chosen above, Cookidoo recipes are never sent to it. Please stay with the machine the first time.",
           "video_helper": "Only for links to Instagram, TikTok or YouTube. The matching add-on is part of the same GitHub project. Example: http://addon-hostname:8787. Leave empty if you do not use a video helper.",
           "stt_entity": "For voice input in the card and for videos in which the recipe is spoken. The audio is sent to this service.",
           "vision_ai": "Only for videos that merely show the recipe on screen. Still frames are sent to this AI. If empty, the AI above is used if it understands images.",
@@ -122,8 +122,8 @@
           "description": "Only used when the page has no readable recipe. Several are tried in order. If omitted, the choice in the integration settings applies."
         },
         "add_settings": {
-          "name": "Add machine settings",
-          "description": "Only if the recipe names no settings. If omitted, the integration setting applies."
+          "name": "Create two versions",
+          "description": "Machine version and classic version. If not set, the integration setting applies."
         },
         "text": {
           "name": "Recipe text",
@@ -205,11 +205,47 @@
     },
     "add_to_shopping_list": {
       "name": "Recipe to shopping list",
-      "description": "Puts the ingredients of one of your recipes on the shopping list selected in the settings. Existing items are extended, the same entry is never added twice.",
+      "description": "Puts ingredients of one of your recipes on the shopping list chosen in the settings. Without a selection, staples such as oil, salt and spices are left out. Existing items are extended, the same entry is never added twice.",
       "fields": {
         "recipe_id": {
           "name": "Recipe",
           "description": "ID of your own recipe."
+        },
+        "selected": {
+          "name": "Selection",
+          "description": "Numbers of the wanted ingredients starting at 0, see preview."
+        },
+        "dry_run": {
+          "name": "Preview only",
+          "description": "Add nothing, only return the ingredients with the suggested selection."
+        }
+      }
+    },
+    "create_versions": {
+      "name": "Create missing version",
+      "description": "Gives one of your recipes its second version: for the machine with scale and speeds, or classic by hand. The previous text is kept as the classic version.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe",
+          "description": "ID of your recipe."
+        },
+        "ai_task": {
+          "name": "AI",
+          "description": "If not set, the selection in the integration settings applies."
+        }
+      }
+    },
+    "refresh_pictures": {
+      "name": "Choose pictures from the video",
+      "description": "Chooses a new recipe picture and, where suitable, step pictures from the recipe's video.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe",
+          "description": "ID of your recipe."
+        },
+        "url": {
+          "name": "Link to the video",
+          "description": "Only needed if the recipe does not come from a video."
         }
       }
     }

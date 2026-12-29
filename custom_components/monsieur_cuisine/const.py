@@ -60,11 +60,16 @@ ATTR_DRY_RUN = "dry_run"
 # KI-Aufgaben (ai_task.*), die der Reihe nach versucht werden, wenn eine Seite
 # kein lesbares Rezept enthält. Ohne Angabe wird keine KI benutzt.
 ATTR_AI_TASK = "ai_task"
-AI_TIMEOUT = 120
+AI_TIMEOUT = 300  # langsame Modelle brauchen für ein langes Rezept rund zwei Minuten
 # Dieselbe Auswahl dauerhaft in den Optionen des Eintrags
 CONF_AI_TASK = "ai_task"
-# Beim Senden Maschinenstufen per KI ergänzen, wenn die Quelle keine nennt
-CONF_ADD_SETTINGS = "add_settings"
+# Jedes neue Rezept in zwei Versionen: für die Maschine und klassisch von Hand
+CONF_TWO_VERSIONS = "two_versions"
+ATTR_SELECTED = "selected"
+SERVICE_CREATE_VERSIONS = "create_versions"
+SERVICE_REFRESH_PICTURES = "refresh_pictures"
+DATA_EXTRAS = "extras"
+PICTURE_PATH = f"/api/{DOMAIN}/picture"
 # Adresse des optionalen Video-Dienstes (video-helper/), der Bildunterschrift
 # und gesprochenen Text eines Kurzvideos liefert
 CONF_VIDEO_HELPER = "video_helper"

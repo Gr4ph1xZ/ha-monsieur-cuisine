@@ -7,7 +7,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
-import io
 import logging
 import re
 import secrets
@@ -42,8 +41,8 @@ from .const import (
     ATTR_SHOPPING,
     ATTR_TEXT,
     ATTR_URL,
-    CONF_ADD_SETTINGS,
     CONF_AI_TASK,
+    CONF_TWO_VERSIONS,
     CONF_STT,
     CONF_VISION,
     CONF_VIDEO_HELPER,
@@ -55,6 +54,7 @@ from .const import (
     COOKIDOO_COOKIE_PATH,
     COOKIDOO_HOSTS,
     DATA_ACCOUNT,
+    DATA_EXTRAS,
     DATA_FRAMES,
     DATA_LIVE,
     DEFAULT_IMAGE_FILE,
@@ -67,7 +67,8 @@ from .const import (
 )
 from .cookidoo_fetch import cookidoo_headers_for_url
 from .cookidoo_http import ensure_cookidoo_view
-from .manage import change_with_ai, put_on_list, register_manage_services
+from .extras import Extras, ensure_extras
+from .manage import ask_version, create_classic, preselected, put_on_list, register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
@@ -83,10 +84,11 @@ from .mcbridge.ai_extract import (
     parse_answer,
     parse_idea,
 )
-from .mcbridge.edit import has_machine_steps
+from .mcbridge.edit import add_missing_scales, has_machine_steps, scales_only
 from .mcbridge.article import find_linked_recipe, recipe_links, same_dish
 from .mcbridge.client import JwtAuth, McApiError, McClient
 from .mcbridge.models import Recipe
+from .mcbridge.pictures import build_pick, landscape, parse_pick, sheets, small
 from .mcbridge.sources import fill_times, looks_merged
 
 _LOGGER = logging.getLogger(__name__)
@@ -101,6 +103,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Einmalige Einrichtung: Empfangs-Adresse und Anmelde-Hilfsseite."""
     hass.data.setdefault(DOMAIN, {})
     ensure_views(hass)
+    await ensure_extras(hass)
     await async_ensure_card(hass)
     return True
 
@@ -243,16 +246,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return ok
 
 
-def _to_jpeg(data: bytes, content_type: str) -> tuple[bytes, str]:
-    """WebP und Ähnliches umwandeln; klappt das nicht, bleibt das Original."""
+def _cover(data: bytes, content_type: str) -> tuple[bytes, str]:
+    """Hochkantbilder auf Querformat bringen, WebP und Ähnliches umwandeln. Klappt das nicht, bleibt das Original."""
     try:
-        from PIL import Image
-
-        out = io.BytesIO()
-        with Image.open(io.BytesIO(data)) as image:
-            image.thumbnail((1600, 1600))
-            image.convert("RGB").save(out, "JPEG", quality=88)
-        return out.getvalue(), "image/jpeg"
+        return landscape(data), "image/jpeg"
     except (ImportError, OSError, ValueError):
         return data, content_type
 
@@ -268,7 +265,7 @@ async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url:
     if image_url.startswith("data:image/"):  # vom Video-Dienst gleich mitgeliefert
         try:
             image_bytes = base64.b64decode(image_url.partition(",")[2], validate=True)
-            return await client.upload_recipe_image(image_bytes, "image/jpeg")
+            return await client.upload_recipe_image(*await hass.async_add_executor_job(_cover, image_bytes, "image/jpeg"))
         except (binascii.Error, McApiError) as err:
             _LOGGER.warning("MC: Videobild nicht übertragen: %s", err)
             return None
@@ -286,8 +283,7 @@ async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url:
         _LOGGER.warning("MC: Rezeptbild konnte nicht geladen werden: %s", image_url)
         return None
 
-    if content_type not in ("image/jpeg", "image/png"):
-        image_bytes, content_type = await hass.async_add_executor_job(_to_jpeg, image_bytes, content_type)
+    image_bytes, content_type = await hass.async_add_executor_job(_cover, image_bytes, content_type)
     try:
         return await client.upload_recipe_image(image_bytes, content_type)
     except McApiError as err:
@@ -466,7 +462,8 @@ async def _recipe_from_video(hass: HomeAssistant, session: Any, url: str, ai_ent
 
     # Weder Beschreibung noch Ton reichen: nachsehen, was im Bild steht
     try:
-        seen = await _read_frames(hass, await _ask_helper(session, helper, url, frames=True), ai_entities)
+        data = await _ask_helper(session, helper, url, frames=True)
+        seen = await _read_frames(hass, data, ai_entities)
         text = f"{text}\n\nIm Bild zu sehen:\n{seen}"
         notes.append("Teile wurden aus den Videobildern gelesen – Zutaten und Mengen bitte mit dem Video vergleichen.")
     except (HomeAssistantError, OSError, TimeoutError) as err:
@@ -477,6 +474,7 @@ async def _recipe_from_video(hass: HomeAssistant, session: Any, url: str, ai_ent
             try:
                 recipe = await _recipe_from_text(hass, text, image, ai_entities, missing_steps=missing)
                 recipe.warnings += notes
+                recipe.stills = _stills(data)
                 return recipe
             except HomeAssistantError as err:
                 last = str(err)
@@ -487,19 +485,38 @@ async def _recipe_from_video(hass: HomeAssistant, session: Any, url: str, ai_ent
 
 async def _read_frames(hass: HomeAssistant, data: dict[str, Any], ai_entities: list[str]) -> str:
     """Bildbögen von einer KI mit Bilderkennung beschreiben lassen."""
+    frames = [base64.b64decode(f) for f in (data.get("frames") or [])[:12]]
+    if not frames:
+        raise HomeAssistantError("Der Video-Dienst hat keine Bilder geliefert")
+
+    def read(answer: Any) -> str:
+        seen = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.S).strip()
+        if not seen or "KEIN REZEPT" in seen[:40]:
+            raise ValueError("In den Videobildern ist kein Rezept zu erkennen")
+        return seen
+
+    return await _look(hass, frames, ai_entities, "Videobilder lesen", READ_FRAMES, read)
+
+
+def _seeing(hass: HomeAssistant, ai_entities: list[str]) -> list[str]:
+    """KI-Aufgaben, die Bilder verstehen."""
     chosen = [e.options[CONF_VISION] for e in hass.config_entries.async_entries(DOMAIN) if e.options.get(CONF_VISION)]
-    entities = [e for e in dict.fromkeys(chosen + ai_entities)
-                if (state := hass.states.get(e)) and int(state.attributes.get("supported_features") or 0) & 2]
+    return [e for e in dict.fromkeys(chosen + ai_entities)
+            if (state := hass.states.get(e)) and int(state.attributes.get("supported_features") or 0) & 2]
+
+
+async def _look(hass: HomeAssistant, pictures: list[bytes], ai_entities: list[str], task: str, instructions: str, read: Any) -> Any:
+    """Bilder einer KI zeigen. ``read`` prüft die Antwort und wirft ValueError, wenn sie unbrauchbar ist."""
+    entities = _seeing(hass, ai_entities)
     if not entities:
         raise HomeAssistantError("Für Text im Videobild bitte in den Einstellungen der Integration eine KI mit Bilderkennung wählen")
     store = hass.data[DOMAIN].setdefault(DATA_FRAMES, {})
     names: list[str] = []
 
     def write(folder: str) -> list[Path]:
-        paths = []
-        for number, frame in enumerate((data.get("frames") or [])[:12]):
-            paths.append(Path(folder) / f"{number:02d}.jpg")
-            paths[-1].write_bytes(base64.b64decode(frame))
+        paths = [Path(folder) / f"{number:02d}.jpg" for number in range(len(pictures))]
+        for path, picture in zip(paths, pictures, strict=True):
+            path.write_bytes(picture)
         return paths
 
     folder = await hass.async_add_executor_job(tempfile.TemporaryDirectory)
@@ -508,23 +525,52 @@ async def _read_frames(hass: HomeAssistant, data: dict[str, Any], ai_entities: l
             names.append(secrets.token_hex(16))
             store[names[-1]] = path
         attachments = [{"media_content_id": f"media-source://{DOMAIN}/{n}", "media_content_type": "image/jpeg"} for n in names]
-        error = "Der Video-Dienst hat keine Bilder geliefert"
-        for entity_id in entities if attachments else []:
+        error = ""
+        for entity_id in entities:
             try:
-                answer = await _ask_ai(hass, entity_id, "Videobilder lesen", READ_FRAMES, attachments)
+                return read(await _ask_ai(hass, entity_id, task, instructions, attachments))
+            except ValueError as err:
+                error = str(err)
             except (HomeAssistantError, TimeoutError) as err:
                 error = "Die KI konnte die Videobilder nicht lesen"
                 _LOGGER.warning("MC: Videobilder per %s nicht lesbar: %s", entity_id, err)
-                continue
-            seen = re.sub(r"<think>.*?</think>", "", str(answer or ""), flags=re.S).strip()
-            if seen and "KEIN REZEPT" not in seen[:40]:
-                return seen
-            error = "In den Videobildern ist kein Rezept zu erkennen"
         raise HomeAssistantError(error)
     finally:
         for name in names:
             store.pop(name, None)
         await hass.async_add_executor_job(folder.cleanup)
+
+
+def _stills(data: dict[str, Any]) -> list[bytes]:
+    return [base64.b64decode(x) for x in (data.get("stills") or [])[:40]]
+
+
+async def _video_pictures(hass: HomeAssistant, url: str, recipe: Recipe, ai_entities: list[str]) -> tuple[bytes | None, list[bytes | None]]:
+    """Aus dem Video das beste Rezeptbild und passende Schrittbilder wählen lassen."""
+    if not _seeing(hass, ai_entities):
+        raise HomeAssistantError("Dafür bitte in den Einstellungen der Integration eine KI mit Bilderkennung wählen")
+    stills = recipe.stills
+    if not stills:
+        helper = next((e.options[CONF_VIDEO_HELPER] for e in hass.config_entries.async_entries(DOMAIN)
+                       if e.options.get(CONF_VIDEO_HELPER)), "")
+        if not helper:
+            raise HomeAssistantError("Für Videos ist kein Video-Dienst eingerichtet")
+        stills = _stills(await _ask_helper(async_get_clientsession(hass), helper, url, frames=True))
+    if not stills:
+        raise HomeAssistantError("Der Video-Dienst liefert keine Einzelbilder, bitte das Add-on aktualisieren")
+    try:
+        pages = await hass.async_add_executor_job(sheets, stills)
+    except (ImportError, OSError, ValueError) as err:
+        raise HomeAssistantError("Die Videobilder sind nicht lesbar") from err
+    steps = [s.description or s.title for s in recipe.steps]
+    cover, chosen = await _look(hass, pages, ai_entities, "Videobilder auswählen", build_pick(recipe.title, steps),
+                                lambda answer: parse_pick(answer, len(stills), len(steps)))
+
+    def cut() -> tuple[bytes | None, list[bytes | None]]:
+        return (landscape(stills[cover[0] - 1], *cover[1:]) if cover else None,
+                [small(stills[n - 1]) if n else None for n in chosen])
+
+    return await hass.async_add_executor_job(cut)
 
 
 async def _recipe_from_wish(hass: HomeAssistant, text: str, ai_entities: list[str]) -> Recipe:
@@ -550,28 +596,43 @@ async def _recipe_from_wish(hass: HomeAssistant, text: str, ai_entities: list[st
     raise HomeAssistantError(error)
 
 
-async def _with_settings(hass: HomeAssistant, call: ServiceCall, recipe: Recipe) -> Recipe:
-    """Maschinenstufen per KI ergänzen, wenn gewünscht und keine vorhanden.
-
-    Klappt das nicht, wird das Rezept unverändert gesendet.
-    """
+async def _two_versions(hass: HomeAssistant, call: ServiceCall, recipe: Recipe) -> tuple[Recipe, Recipe | None]:
+    """→ (Version für die Maschine, klassische Version). Ein Fehler verhindert das Senden nie."""
     wanted = call.data.get(ATTR_ADD_SETTINGS)
     if wanted is None:
-        # Ein Rezept nach Wunsch entsteht für diese Maschine, also gleich mit Stufen
-        wanted = bool(call.data.get(ATTR_REQUEST)) or any(e.options.get(CONF_ADD_SETTINGS) for e in hass.config_entries.async_entries(DOMAIN))
-    if not wanted or has_machine_steps(recipe) or _is_cookidoo(call.data.get(ATTR_URL) or ""):
-        return recipe
+        wanted = any(e.options.get(CONF_TWO_VERSIONS, True) for e in hass.config_entries.async_entries(DOMAIN))
+    if not wanted or _is_cookidoo(call.data.get(ATTR_URL) or ""):
+        return recipe, None
+    entities = _ai_entities(hass, call.data.get(ATTR_AI_TASK))
 
     async def ask(entity_id: str, task: str, instructions: str) -> Any:
         return await _ask_ai(hass, entity_id, task, instructions)
 
+    if has_machine_steps(recipe):
+        add_missing_scales(recipe)
+        try:
+            return recipe, await create_classic(recipe, entities, ask) if entities else None
+        except HomeAssistantError as err:
+            recipe.warnings.append(f"Ohne klassische Version gespeichert. {err}")
+            return recipe, None
     try:
-        new = await change_with_ai(recipe, None, _ai_entities(hass, call.data.get(ATTR_AI_TASK)), ask)
-    except (HomeAssistantError, ValueError) as err:
-        recipe.warnings.append(f"Ohne Maschinenstufen gesendet. {err}")
-        return recipe
-    new.warnings = recipe.warnings + new.warnings
-    return new
+        machine = await ask_version(recipe, entities, ask) if entities else scales_only(recipe)
+    except HomeAssistantError as err:
+        machine = scales_only(recipe)
+        machine.warnings.append(f"Nur die Waage wird benutzt, Stufen fehlen. {err}")
+    machine.warnings = recipe.warnings + machine.warnings
+    machine.video_url = recipe.video_url
+    return machine, recipe
+
+
+async def _pictures_or_none(hass: HomeAssistant, recipe: Recipe, entities: list[str]) -> tuple[bytes | None, list[bytes | None]]:
+    if not recipe.video_url or not _seeing(hass, entities):
+        return None, []
+    try:
+        return await _video_pictures(hass, recipe.video_url, recipe, entities)
+    except (HomeAssistantError, OSError, ValueError, TimeoutError) as err:
+        _LOGGER.warning("MC: Keine Bilder aus dem Video: %s", err)
+        return None, []
 
 
 async def _load_page(session: Any, url: str, headers: dict) -> tuple[int, str]:
@@ -673,6 +734,7 @@ def _register_services(hass: HomeAssistant) -> None:
             entities = _ai_entities(hass, call.data.get(ATTR_AI_TASK))
             if _host_in(url, VIDEO_HOSTS):
                 recipe = await _recipe_from_video(hass, session, url, entities)
+                recipe.video_url = url
             else:
                 recipe = await _recipe_from_url(hass, session, url, headers, entities)
         elif text := call.data.get(ATTR_REQUEST):
@@ -684,8 +746,18 @@ def _register_services(hass: HomeAssistant) -> None:
         else:
             raise HomeAssistantError("Bitte 'url', 'text', 'request' oder 'recipe' angeben")
 
-        recipe = await _with_settings(hass, call, recipe)
+        source = recipe
+        if call.data[ATTR_DRY_RUN]:
+            recipe, classic = await _two_versions(hass, call, source)
+            cover, pictures = None, []
+        else:
+            (recipe, classic), (cover, pictures) = await asyncio.gather(
+                _two_versions(hass, call, source),
+                _pictures_or_none(hass, source, _ai_entities(hass, call.data.get(ATTR_AI_TASK))))
         fill_times(recipe)
+        # Ein Foto der verlinkten Rezeptseite ist besser als ein Videobild
+        if cover and not source.image_url.startswith("http"):
+            recipe.image_url = f"data:image/jpeg;base64,{base64.b64encode(cover).decode()}"
 
         response = {
             "title": recipe.title,
@@ -705,6 +777,7 @@ def _register_services(hass: HomeAssistant) -> None:
         }
         if call.data[ATTR_DRY_RUN]:
             response["preview"] = recipe.preview()
+            response["classic"] = [{"title": s.title, "text": s.description} for s in classic.steps] if classic else []
             return response
 
         # Rezeptbild automatisch von der Quelle holen und bei Monsieur Cuisine
@@ -746,10 +819,23 @@ def _register_services(hass: HomeAssistant) -> None:
             raise HomeAssistantError(f"Monsieur Cuisine: {err}") from err
 
         response.update(recipe_id=result.get("id"), status=result.get("status"))
+        extras: Extras = hass.data[DOMAIN][DATA_EXTRAS]
+        try:
+            # Wird ein Rezept überschrieben, passt die alte klassische Version nicht mehr
+            await extras.remove(result["id"])
+            if classic:
+                await extras.set_versions(result["id"], recipe, classic)
+                if any(pictures) and classic is source:
+                    await extras.set_pictures(result["id"], pictures)
+            if recipe.video_url or _is_cookidoo(url or ""):
+                await extras.put(result["id"], video=recipe.video_url, private=_is_cookidoo(url or ""))
+        except (KeyError, OSError) as err:
+            recipe.warnings.append("Die klassische Version konnte nicht gespeichert werden.")
+            _LOGGER.warning("MC: Klassische Version nicht gespeichert: %s", err)
         if call.data[ATTR_SHOPPING]:
             # Das Rezept ist schon gespeichert: ein Fehler hier darf es nicht als gescheitert melden
             try:
-                response["shopping"] = await put_on_list(hass, recipe.title, response["ingredients"])
+                response["shopping"] = await put_on_list(hass, recipe.title, await preselected(hass, response["ingredients"]))
             except (HomeAssistantError, vol.Invalid) as err:
                 recipe.warnings.append(f"Nicht auf die Einkaufsliste gesetzt: {err}")
         hass.bus.async_fire(EVENT_RECIPE_SENT, {"recipe_id": result.get("id"), "title": recipe.title})
@@ -758,4 +844,16 @@ def _register_services(hass: HomeAssistant) -> None:
 
     hass.services.async_register(DOMAIN, SERVICE_SEND_RECIPE, send_recipe, schema=SEND_SCHEMA,
                                  supports_response=SupportsResponse.OPTIONAL)
-    register_manage_services(hass, _account, _ai_entities, _ask_ai)
+
+    async def refresh_pictures(recipe: Recipe, url: str) -> tuple[dict | None, list[bytes | None]]:
+        if not _host_in(url, VIDEO_HOSTS):
+            raise HomeAssistantError("Bitte einen Link zu Instagram, TikTok oder YouTube angeben")
+        cover, pictures = await _video_pictures(hass, url, recipe, _ai_entities(hass, None))
+        images = await _account(hass)["client"].upload_recipe_image(cover, "image/jpeg") if cover else None
+        return images, pictures
+
+    def can_see() -> bool:
+        return bool(_seeing(hass, _ai_entities(hass, None))) and any(
+            e.options.get(CONF_VIDEO_HELPER) for e in hass.config_entries.async_entries(DOMAIN))
+
+    register_manage_services(hass, _account, _ai_entities, _ask_ai, refresh_pictures, can_see)

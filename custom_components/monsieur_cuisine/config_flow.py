@@ -40,7 +40,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .const import (
     CALLBACK_PATH,
-    CONF_ADD_SETTINGS,
+    CONF_TWO_VERSIONS,
     CONF_AI_TASK,
     CONF_SHOPPING,
     CONF_STT,
@@ -299,7 +299,7 @@ class McOptionsFlow(OptionsFlow):
             # eigene Feld ändern; ein leeres Feld schickt HA gar nicht mit.
             return self.async_create_entry(
                 data={**options, CONF_AI_TASK: user_input.get(CONF_AI_TASK, []),
-                      CONF_ADD_SETTINGS: user_input.get(CONF_ADD_SETTINGS, False),
+                      CONF_TWO_VERSIONS: user_input.get(CONF_TWO_VERSIONS, False),
                       CONF_VIDEO_HELPER: (user_input.get(CONF_VIDEO_HELPER) or "").strip(),
                       CONF_STT: user_input.get(CONF_STT) or "",
                       CONF_VISION: user_input.get(CONF_VISION) or "",
@@ -315,8 +315,8 @@ class McOptionsFlow(OptionsFlow):
                     selector.EntitySelectorConfig(domain="ai_task", multiple=True)
                 ),
                 vol.Optional(
-                    CONF_ADD_SETTINGS,
-                    description={"suggested_value": options.get(CONF_ADD_SETTINGS, False)},
+                    CONF_TWO_VERSIONS,
+                    description={"suggested_value": options.get(CONF_TWO_VERSIONS, True)},
                 ): selector.BooleanSelector(),
                 vol.Optional(
                     CONF_VIDEO_HELPER,

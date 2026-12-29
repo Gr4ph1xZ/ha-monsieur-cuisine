@@ -108,3 +108,40 @@ add_to_shopping_list:
           min: 1
           max: 999999999
           mode: box
+    selected:
+      example: "[0, 2, 3]"
+      selector:
+        object:
+    dry_run:
+      default: false
+      selector:
+        boolean:
+create_versions:
+  fields:
+    recipe_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    ai_task:
+      example: "ai_task.mein_modell"
+      selector:
+        entity:
+          domain: ai_task
+          multiple: true
+refresh_pictures:
+  fields:
+    recipe_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    url:
+      example: "https://www.youtube.com/shorts/…"
+      selector:
+        text:
+          type: url
