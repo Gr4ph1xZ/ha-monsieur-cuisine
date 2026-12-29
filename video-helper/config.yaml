@@ -1,5 +1,5 @@
 name: Rezepte aus Videos (Monsieur Cuisine)
-version: "0.13.1"
+version: "0.13.2"
 slug: mc_video_helper
 description: Liest Bildunterschrift und Ton aus Instagram-, TikTok- und YouTube-Links für die Monsieur-Cuisine-Integration
 url: https://github.com/Gr4ph1xZ/ha-monsieur-cuisine/tree/main/video-helper
