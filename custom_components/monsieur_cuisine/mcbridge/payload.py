@@ -5,12 +5,15 @@ Format verifiziert am 11.10.2026 über die Website
 """
 from __future__ import annotations
 
+import re
 from html import unescape
 from typing import Any
 
 from .models import (
     DEVICE_MC_SMART,
+    MAX_DESCRIPTION,
     MAX_RECIPE_DESCRIPTION,
+    MAX_TITLE,
     Ingredient,
     IngredientGroup,
     MachineSetting,
@@ -31,6 +34,24 @@ DEFAULT_CATEGORY_ID = 260
 _NUTRIENT_UNITS = {"calories": "kCal", "protein": "g", "carbohydrate": "g", "fat": "g"}
 
 
+# Die Maschine zeigt beim Einwiegen das Zielgewicht nicht an. Deshalb steht es
+# in Titel und Text; beim Lesen wird es wieder entfernt, sonst stünde nach einer
+# Änderung des Gewichts die alte Zahl dort.
+_TARGET = re.compile(r"^Zielgewicht: \d+ g\.\s*")
+_TARGET_TITLE = re.compile(r"\s*\(\d+ g\)$")
+
+
+def _show_weight(title: str, text: str, weight: int) -> tuple[str, str]:
+    named = re.compile(rf"(?<!\d){weight}\s?g\b")
+    if not named.search(title):
+        suffix = f" ({weight} g)"
+        title = title[:MAX_TITLE - len(suffix)].rstrip() + suffix
+    label = f"Zielgewicht: {weight} g."
+    if not named.search(text) and len(label) + 1 + len(text) <= MAX_DESCRIPTION:
+        text = f"{label} {text}".strip()
+    return title, text
+
+
 def _step_payload(step: Step) -> dict[str, Any]:
     out: dict[str, Any] = {"id": None, "title": step.title, "description": step.description, "ingredients": []}
     s = step.setting
@@ -38,6 +59,8 @@ def _step_payload(step: Step) -> dict[str, Any]:
         return out
     if s.mode == "scale":
         settings = [{"order": 0, "weight": s.weight}]
+        if s.weight:
+            out["title"], out["description"] = _show_weight(step.title, step.description, s.weight)
     else:
         settings = [{"order": 0, "temperature": s.temperature, "speed": s.speed,
                      "time": s.time_s, "clockwise": s.clockwise}]
@@ -164,14 +187,16 @@ def recipe_from_api(data: dict[str, Any]) -> Recipe:
         ))
     for s in ss.get("steps") or []:
         setting = None
+        title, text = unescape(s.get("title") or ""), unescape(s.get("description") or "")
         mode = s.get("mode")
         if mode:
             ds = (mode.get("deviceSettings") or [{}])[0]
             if mode.get("type") == "scale":
                 setting = MachineSetting(mode="scale", weight=ds.get("weight") or 0)
+                title, text = _TARGET_TITLE.sub("", title), _TARGET.sub("", text)
             else:
                 setting = MachineSetting(mode=mode.get("type") or "customized", time_s=ds.get("time") or 0,
                                          speed=ds.get("speed") or 0, temperature=ds.get("temperature") or 0,
                                          clockwise=ds.get("clockwise", True))
-        r.steps.append(Step(title=unescape(s.get("title") or ""), description=unescape(s.get("description") or ""), setting=setting))
+        r.steps.append(Step(title=title, description=text, setting=setting))
     return r

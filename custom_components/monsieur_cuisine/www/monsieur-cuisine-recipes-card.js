@@ -3,6 +3,7 @@
  * Rezepttexte sind fremder Inhalt und werden nur als Text eingesetzt, nie als HTML.
  */
 (() => {
+  "use strict";
   const TAG = "monsieur-cuisine-recipes-card";
   if (customElements.get(TAG)) return;
 
@@ -304,7 +305,8 @@
       const r = JSON.parse(JSON.stringify(start));
       const field = (label, obj, key, props = {}) => h("label", {}, label,
         h(props.multi ? "textarea" : "input", {
-          type: props.number ? "number" : "text", value: obj[key] ?? "", ...(props.max ? { maxLength: props.max } : {}),
+          // textarea.type ist schreibgeschützt und wirft im Modul-Modus
+          ...(props.multi ? {} : { type: props.number ? "number" : "text" }), value: obj[key] ?? "", ...(props.max ? { maxLength: props.max } : {}),
           ...(props.number ? { min: props.number[0], max: props.number[1], inputMode: "numeric" } : {}),
           oninput: (e) => { obj[key] = props.number ? Number(e.target.value) : e.target.value; },
         }));

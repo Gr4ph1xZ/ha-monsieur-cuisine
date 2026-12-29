@@ -182,3 +182,18 @@ def test_adapt_must_not_lose_details_or_do_nothing():
         adapted(lost, plain())
     with pytest.raises(ValueError, match="keine passenden"):
         adapted(to_edit(plain()), plain())
+
+
+def test_target_weight_is_shown_and_never_stale():
+    r = recipe_from_api(API)
+    step = build_payload(r)["servingSizes"][0]["steps"][0]
+    assert step["title"] == "Wiegen (30 g)" and step["description"] == "Zielgewicht: 30 g. Butter wiegen"
+    data = copy.deepcopy(API)
+    data["servingSizes"][0]["steps"][0].update(title=step["title"], description=step["description"])
+    again = recipe_from_api(data)
+    assert (again.steps[0].title, again.steps[0].description) == ("Wiegen", "Butter wiegen")
+    again.steps[0].setting.weight = 50
+    assert build_payload(again)["servingSizes"][0]["steps"][0]["title"] == "Wiegen (50 g)"
+    again.steps[0].title, again.steps[0].description = "x" * 80, "50g Butter"
+    step = build_payload(again)["servingSizes"][0]["steps"][0]
+    assert len(step["title"]) == 80 and step["title"].endswith("(50 g)") and step["description"] == "50g Butter"
