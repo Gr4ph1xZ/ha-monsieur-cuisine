@@ -174,6 +174,56 @@ class McClient:
     async def update_recipe(self, recipe_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return (await self._request("PUT", f"api/v3/auth/user/recipes/{recipe_id}", json=payload))["recipe"]
 
+    # --- Rezeptbild -----------------------------------------------------------
+    # Format verifiziert am 29.12.2026 per Netzwerk-Mitschnitt auf der Website
+    # (https://www.monsieur-cuisine.com/de/create-recipe): Die Website lädt
+    # Bilder NICHT direkt über ihr proxy-api hoch, sondern holt sich zuerst
+    # eine signierte Google-Cloud-Storage-URL von genau diesem Tecpal-Endpunkt
+    # und lädt die Bilddaten dann per PUT direkt dorthin (ohne Tecpal-Token).
+    # Ohne Bild bleibt ein Rezept zwingend "draft" (siehe STATUS_PRIVATE).
+
+    async def request_image_upload_url(self, file_name: str, mime_type: str) -> dict[str, Any]:
+        """POST api/v1/media/image/upload-url → {"url", "extraHeaders", "mediaId"}."""
+        return await self._request(
+            "POST", "api/v1/media/image/upload-url",
+            json={"fileName": file_name, "mimeType": mime_type},
+        )
+
+    async def upload_image(self, image_bytes: bytes, mime_type: str = "image/jpeg",
+                           file_name: str | None = None) -> int:
+        """Lädt ein Bild hoch, gibt die mediaId zurück (für build_payload nötig).
+
+        Zweistufig: erst eine signierte Upload-URL holen, dann die rohen
+        Bilddaten per PUT direkt an Google Cloud Storage schicken.
+        """
+        ext = "jpg" if "jpeg" in mime_type else mime_type.rsplit("/", 1)[-1] or "jpg"
+        name = file_name or f"{uuid.uuid4()}.{ext}"
+        info = await self.request_image_upload_url(name, mime_type)
+        headers = {"content-type": mime_type, **(info.get("extraHeaders") or {})}
+        async with self._session.put(info["url"], data=image_bytes, headers=headers) as resp:
+            if resp.status not in (200, 201):
+                raise McApiError(resp.status, None, "Bild-Upload zu Google Cloud Storage fehlgeschlagen")
+        return info["mediaId"]
+
+    async def upload_recipe_image(self, image_bytes: bytes, mime_type: str = "image/jpeg") -> dict[str, Any]:
+        """Lädt ein Rezeptbild hoch und baut daraus detailsImage/thumbnail.
+
+        Die Website erzeugt aus einer Datei zwei serverseitige Varianten
+        (Detail- und Vorschaubild); ohne eigenen Bildzuschnitt werden hier
+        dieselben Bytes zweimal hochgeladen – beide Felder verlangen nur eine
+        gültige mediaId, keine bestimmte Auflösung oder Bildgröße.
+        """
+        base = uuid.uuid4()
+        ext = "jpg" if "jpeg" in mime_type else mime_type.rsplit("/", 1)[-1] or "jpg"
+        details_id = await self.upload_image(image_bytes, mime_type, f"{base}_details.{ext}")
+        thumb_id = await self.upload_image(image_bytes, mime_type, f"{base}_thumbnail.{ext}")
+
+        def _ref(media_id: int) -> dict[str, Any]:
+            return {"portraitMediaId": None, "landscapeMediaId": media_id,
+                    "portraitIsAiGenerated": False, "landscapeIsAiGenerated": False}
+
+        return {"detailsImage": _ref(details_id), "thumbnail": _ref(thumb_id)}
+
     # --- Konto --------------------------------------------------------------
     async def get_shopping_list(self) -> Any:
         return await self._request("GET", "api/v1/users/shoppingList")

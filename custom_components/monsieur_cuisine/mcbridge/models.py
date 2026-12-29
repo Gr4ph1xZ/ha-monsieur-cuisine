@@ -85,6 +85,7 @@ class Recipe:
     category_ids: list[int] = field(default_factory=list)
     complexity_id: int = COMPLEXITY_MEDIUM
     nutrients_per_serving: dict[str, float] = field(default_factory=dict)  # kcal, protein, carbohydrate, fat
+    image_url: str = ""  # Rezeptfoto der Quelle, falls vorhanden (für "Privat"-Status nötig)
     groups: list[IngredientGroup] = field(default_factory=list)
     steps: list[Step] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)

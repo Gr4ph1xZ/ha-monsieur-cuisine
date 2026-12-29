@@ -33,7 +33,7 @@ from .const import (
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
-from .mcbridge import STATUS_DRAFT, build_payload, from_html, from_schema_org
+from .mcbridge import STATUS_DRAFT, STATUS_PRIVATE, build_payload, from_html, from_schema_org
 from .mcbridge.client import JwtAuth, McApiError, McClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -130,6 +130,35 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return ok
 
 
+async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url: str) -> dict | None:
+    """Lädt das Rezeptbild von der Quelle und bei Monsieur Cuisine hoch.
+
+    Gibt bei Erfolg {"detailsImage": ..., "thumbnail": ...} für build_payload
+    zurück. Jeder Fehler (Netzwerk, falscher Inhaltstyp, Tecpal-API) führt nur
+    zu None statt einer Exception: ein nicht ladbares Bild darf das Anlegen
+    des Rezepts nicht verhindern – es bleibt dann eben als Entwurf stehen.
+    """
+    session = async_get_clientsession(hass)
+    try:
+        async with session.get(image_url, headers={"user-agent": "Mozilla/5.0 (Home Assistant)"}) as resp:
+            if resp.status != 200:
+                _LOGGER.warning("MC: Rezeptbild-Download fehlgeschlagen (HTTP %s): %s", resp.status, image_url)
+                return None
+            content_type = (resp.content_type or "image/jpeg").split(";")[0].strip()
+            if not content_type.startswith("image/"):
+                content_type = "image/jpeg"
+            image_bytes = await resp.read()
+    except Exception:  # noqa: BLE001 - Netzwerkfehler dürfen das Senden nicht abbrechen
+        _LOGGER.warning("MC: Rezeptbild konnte nicht geladen werden: %s", image_url)
+        return None
+
+    try:
+        return await client.upload_recipe_image(image_bytes, content_type)
+    except McApiError as err:
+        _LOGGER.warning("MC: Bild-Upload bei Monsieur Cuisine fehlgeschlagen: %s", err)
+        return None
+
+
 def _register_services(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVICE_SEND_RECIPE):
         return
@@ -182,13 +211,37 @@ def _register_services(hass: HomeAssistant) -> None:
             response["preview"] = recipe.preview()
             return response
 
+        # Rezeptbild automatisch von der Quelle holen und bei Monsieur Cuisine
+        # hochladen. Nur damit darf der Status "private-publish" ("Privat")
+        # werden – erst dann erscheint das Rezept auf dem Gerät selbst.
+        # Klappt das Bild nicht (keine image_url, Download- oder Upload-
+        # fehler), bleibt es wie bisher beim unsichtbaren Entwurf, aber das
+        # Senden selbst schlägt nicht fehl.
+        images = await _upload_recipe_image(hass, client, recipe.image_url) if recipe.image_url else None
+        if recipe.image_url and images is None:
+            recipe.warnings.append(
+                "Rezeptbild konnte nicht übertragen werden – Rezept bleibt als Entwurf "
+                "(ohne Bild zeigt das Gerät es nicht in \"Meine Rezepte\" an)."
+            )
+        status = STATUS_PRIVATE if images else STATUS_DRAFT
+
         try:
             if rid := call.data.get(ATTR_RECIPE_ID):
                 existing = await client.get_own_recipe(rid)
-                result = await client.update_recipe(rid, build_payload(recipe, existing=existing))
+                payload = build_payload(
+                    recipe, existing=existing,
+                    status=status if images else existing.get("status", STATUS_DRAFT),
+                    details_image=(images or {}).get("detailsImage"),
+                    thumbnail=(images or {}).get("thumbnail"),
+                )
+                result = await client.update_recipe(rid, payload)
             else:
-                # Neue Rezepte als Entwurf: "Privat" verlangt ein Rezeptbild.
-                result = await client.create_recipe(build_payload(recipe, status=STATUS_DRAFT))
+                payload = build_payload(
+                    recipe, status=status,
+                    details_image=(images or {}).get("detailsImage"),
+                    thumbnail=(images or {}).get("thumbnail"),
+                )
+                result = await client.create_recipe(payload)
         except McApiError as err:
             raise HomeAssistantError(f"Monsieur Cuisine: {err}") from err
 

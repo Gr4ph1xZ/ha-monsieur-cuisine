@@ -20,6 +20,13 @@ from .models import (
 STATUS_DRAFT = "draft"
 STATUS_PRIVATE = "private-publish"  # "Privat" – verlangt ein Rezeptbild
 
+# Fallback-Kategorie, wenn die Quelle keine eigene mitliefert: "private-publish"
+# verlangt mindestens eine Kategorie (per Mitschnitt am 29.12.2026 bestätigt -
+# ohne categoryIds schlägt der Statuswechsel fehl). "Hauptgerichte" passt für
+# die meisten automatisch übernommenen Rezepte am ehesten; falsch einsortierte
+# Einzelfälle (Desserts, Getränke) lassen sich auf der Website nachkorrigieren.
+DEFAULT_CATEGORY_ID = 260
+
 _NUTRIENT_UNITS = {"calories": "kCal", "protein": "g", "carbohydrate": "g", "fat": "g"}
 
 
@@ -39,7 +46,8 @@ def _step_payload(step: Step) -> dict[str, Any]:
 
 def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
                   existing: dict[str, Any] | None = None,
-                  details_image: dict[str, Any] | None = None) -> dict[str, Any]:
+                  details_image: dict[str, Any] | None = None,
+                  thumbnail: dict[str, Any] | None = None) -> dict[str, Any]:
     """Baut den Body für POST/PUT api/v3/auth/user/recipes.
 
     existing: zuletzt gelesenes Rezept (GET …/recipes/{id}); dessen IDs für
@@ -101,6 +109,12 @@ def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
         payload["detailsImage"] = details_image
     elif existing and existing.get("detailsImage"):
         payload["detailsImage"] = existing["detailsImage"]
+    if thumbnail:
+        payload["thumbnail"] = thumbnail
+    elif existing and existing.get("thumbnail"):
+        payload["thumbnail"] = existing["thumbnail"]
+    if status == STATUS_PRIVATE and not payload["categoryIds"]:
+        payload["categoryIds"] = [DEFAULT_CATEGORY_ID]
     return payload
 
 

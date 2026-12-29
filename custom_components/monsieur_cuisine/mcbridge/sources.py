@@ -49,6 +49,19 @@ def _instruction_texts(v: Any) -> Iterable[str]:
                 yield str(t)
 
 
+def _image_url(v: Any) -> str:
+    """Normalisiert das schema.org 'image'-Feld zu einer einzelnen URL.
+
+    Kommt als String, Liste (erstes Element gewinnt) oder ImageObject
+    ({"url": ...} / {"contentUrl": ...}) vor.
+    """
+    if isinstance(v, list):
+        v = v[0] if v else None
+    if isinstance(v, dict):
+        return str(v.get("url") or v.get("contentUrl") or "")
+    return str(v or "")
+
+
 def from_schema_org(data: dict[str, Any]) -> Recipe:
     """Baut ein Recipe aus einem schema.org/Recipe-Objekt (JSON-LD)."""
     servings, unit = _servings(data.get("recipeYield"))
@@ -59,6 +72,7 @@ def from_schema_org(data: dict[str, Any]) -> Recipe:
         serving_unit=unit,
         preparation_min=_iso_minutes(data.get("prepTime")),
         ready_in_min=_iso_minutes(data.get("totalTime")) or _iso_minutes(data.get("cookTime")),
+        image_url=_image_url(data.get("image")),
     )
     r.groups.extend(_ingredient_groups(data.get("recipeIngredient") or []))
     for text in _instruction_texts(data.get("recipeInstructions")):
@@ -101,9 +115,17 @@ def _ingredient_groups(lines: list[Any]) -> list[IngredientGroup]:
 
 
 def find_schema_recipe(html: str) -> dict[str, Any] | None:
-    """Sucht das schema.org/Recipe-Objekt (JSON-LD) in einer Rezeptseite."""
+    """Sucht das schema.org/Recipe-Objekt (JSON-LD) in einer Rezeptseite.
+
+    Löst dabei auch ein per "@id" referenziertes Bild auf (z. B. Chefkochs
+    Muster, bei dem "image" nur `{"@id": "...#primaryimage"}` enthält und
+    das eigentliche ImageObject an anderer Stelle im selben JSON-LD-Graphen
+    steht) – ohne diese Auflösung bliebe image_url dann leer.
+    """
     import json
 
+    by_id: dict[str, Any] = {}
+    recipe_node: dict[str, Any] | None = None
     for block in re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', html, re.S | re.I):
         try:
             data = json.loads(block.strip())
@@ -115,11 +137,18 @@ def find_schema_recipe(html: str) -> dict[str, Any] | None:
             if isinstance(item, list):
                 stack.extend(item)
             elif isinstance(item, dict):
+                if isinstance(item.get("@id"), str):
+                    by_id[item["@id"]] = item
                 t = item.get("@type")
-                if t == "Recipe" or (isinstance(t, list) and "Recipe" in t):
-                    return item
+                if recipe_node is None and (t == "Recipe" or (isinstance(t, list) and "Recipe" in t)):
+                    recipe_node = item
                 stack.extend(v for k, v in item.items() if k == "@graph")
-    return None
+    if recipe_node is None:
+        return None
+    img = recipe_node.get("image")
+    if isinstance(img, dict) and set(img) == {"@id"} and img["@id"] in by_id:
+        recipe_node = {**recipe_node, "image": by_id[img["@id"]]}
+    return recipe_node
 
 
 def from_html(html: str) -> Recipe:
