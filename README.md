@@ -120,6 +120,10 @@ It lists your recipes, shows ingredients and steps, and lets you edit or delete 
 
 The same functions are available as actions: `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`, `add_to_shopping_list`, `create_versions`, `refresh_pictures`. Recipes with automatic programs, several serving sizes or videos can be viewed and deleted, but not edited.
 
+### Cooking guide
+
+"Start cooking guide" shows the classic version full screen, one step at a time: picture, temperature, timers and the ingredients for that step. Swipe or tap to move on. Your position and running timers are kept on the device. The alarm sounds only while the dashboard is open.
+
 ### Two versions
 
 Every new recipe is saved for the machine – with weighing steps, times and speeds – and as a classic version by hand; switch between them in the card. The machine version is stored in your Monsieur Cuisine account, the classic version and the step pictures only in Home Assistant (`/config/monsieur_cuisine/pictures`). The missing version is written by the AI you chose in the options; without an AI only the weighing steps are added. Recipes from Cookidoo are never sent to an AI and have one version. For older recipes, open them in the card and tap "Create second version".

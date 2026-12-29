@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.15.0] – 2026-12-30
+### Added
+- **Cooking guide** for the classic version: full screen, one step at a time, made for a tablet or fridge display. Large text, step picture, temperature and heat highlighted, timers with one tap, and the ingredients needed for each step. Swipe or tap to move on; the screen stays on, and you can continue after closing.
+- **Videos are kept** with their recipe, so you can watch them again in the recipe and in the cooking guide. For existing recipes, use "Pictures from video". Can be turned off in the options.
+
 ## [0.14.0] – 2026-12-30
 ### Added
 - **Two versions of every new recipe**: one for the machine that really uses the scale, times and speeds, and a classic one by hand. Switch between them in the card. Existing recipes get their second version with one tap (action `create_versions`); the previous text is kept as the classic version. The option can be turned off.
