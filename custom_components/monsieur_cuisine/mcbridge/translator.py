@@ -26,7 +26,7 @@ from .models import (
 _TIME = r"\d+(?:[.,]\d+)?\s*(?:Min(?:uten?)?\.?|Sek(?:unden?)?\.?|Std\.?)(?:\s*\d+\s*Sek(?:unden?)?\.?)?"
 _TEMP = r"\d{2,3}\s*°\s*C?|Varoma"
 _DIR = r"Linkslauf|↺|Rechtslauf"
-_SPEED = r"(?:Sanft)?[Rr]ührstufe|Stufe\s*\d{1,2}(?:[.,]5)?|Turbo"
+_SPEED = r"(?:Sanft)?[Rr]ührstufe|Stufe\s*\d{1,2}(?:[.,]5)?|Turbo|Knetstufe|Knetprogramm|Teigstufe"
 _TOKEN = rf"(?:{_TIME}|{_TEMP}|{_DIR}|{_SPEED})"
 # Kette: mindestens ein Stufen-Token, verbunden mit "/"
 _CHAIN = re.compile(rf"{_TOKEN}(?:\s*/\s*{_TOKEN})*", re.IGNORECASE)
@@ -58,8 +58,13 @@ def parse_setting(chain: str, warnings: list[str] | None = None) -> MachineSetti
         elif low == "rechtslauf":
             s.clockwise = True
         elif low == "turbo":
-            warnings.append(f"„{chain}“: Turbo wird noch nicht unterstützt – Schritt bleibt als Text.")
-            return None
+            s.speed = MAX_SPEED
+            has_speed = True
+            warnings.append(f"„{chain}“: Turbo als kurzer Stoß auf Stufe {MAX_SPEED} angenähert – Dauer und Ergebnis vor dem Kochen prüfen.")
+        elif low in ("knetstufe", "knetprogramm", "teigstufe"):
+            s.speed = 3
+            has_speed = True
+            warnings.append(f"„{chain}“: Knetprogramm gibt es in diesem Format noch nicht – als Stufe 3 angenähert. Besser das eingebaute Knetprogramm am Gerät selbst wählen, wenn verfügbar.")
         elif "rührstufe" in low:
             s.speed = 1
             has_speed = True
@@ -227,6 +232,21 @@ _UNIT_MAP = {
     "stück": "Stück", "stk": "Stück", "stk.": "Stück", "st.": "Stück",
 }
 
+# Zähleinheiten ohne eigenes Editor-Feld: als "Stück" übernehmen statt die
+# Menge komplett in Klammern an den Namen zu hängen – die Packungsart bleibt
+# im Namen erhalten, aber Menge/Einheit sind im Editor wieder echte Felder.
+_COUNT_UNITS = {
+    "päckchen": "Päckchen", "pck": "Päckchen", "pck.": "Päckchen",
+    "dose": "Dose", "dosen": "Dosen",
+    "bund": "Bund",
+    "becher": "Becher",
+    "glas": "Glas",
+    "zehe": "Zehe", "zehen": "Zehen",
+    "scheibe": "Scheibe", "scheiben": "Scheiben",
+    "tasse": "Tasse", "tassen": "Tassen",
+    "messlöffel": "Messlöffel",
+}
+
 _AMOUNT = r"\d+(?:[.,]\d+)?(?:\s*-\s*\d+(?:[.,]\d+)?)?|\d+/\d+|½|¼|¾"
 _LINE = re.compile(rf"^\s*(?P<amount>{_AMOUNT})?\s*(?P<unit>[A-Za-zÄÖÜäöüß.]+)?\s+(?P<name>.+?)\s*$")
 _FRACTIONS = {"½": "0,5", "¼": "0,25", "¾": "0,75"}
@@ -244,8 +264,16 @@ def map_ingredient(name: str, amount: float | str | None, unit: str | None) -> I
         return Ingredient(name=name.strip(), amount=amt, unit="")
     if key == "kg" and amt:
         return Ingredient(name=name.strip(), amount=_fmt_amount(_to_float(amt) * 1000), unit="g")
+    if key in ("ml", "milliliter") and amt:
+        # Die Waage misst in Gramm; 1 ml ≈ 1 g für Wasser, Milch & ähnliche
+        # Flüssigkeiten -- die übliche Umrechnung bei Küchenmaschinen-Rezepten.
+        return Ingredient(name=name.strip(), amount=amt, unit="g")
+    if key in ("l", "liter") and amt:
+        return Ingredient(name=name.strip(), amount=_fmt_amount(_to_float(amt) * 1000), unit="g")
     if key in _UNIT_MAP:
         return Ingredient(name=name.strip(), amount=amt, unit=_UNIT_MAP[key])
+    if key in _COUNT_UNITS:
+        return Ingredient(name=f"{name.strip()} ({_COUNT_UNITS[key]})", amount=amt, unit="Stück")
     return Ingredient(name=f"{name.strip()} ({u})", amount=amt, unit="")
 
 
