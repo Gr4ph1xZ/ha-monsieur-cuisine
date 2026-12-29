@@ -1,5 +1,5 @@
 name: Rezepte aus Videos (Monsieur Cuisine)
-version: "0.12.0"
+version: "0.13.0"
 slug: mc_video_helper
 description: Liest Bildunterschrift und Ton aus Instagram-, TikTok- und YouTube-Links für die Monsieur-Cuisine-Integration
 url: https://github.com/Gr4ph1xZ/ha-monsieur-cuisine/tree/main/video-helper
@@ -12,6 +12,9 @@ ports:
   8787/tcp: null
 ports_description:
   8787/tcp: Nur nötig, wenn der Dienst außerhalb von Home Assistant erreichbar sein soll
+backup_exclude:
+  - "lib/**"
+  - "*/lib/**"
 options: {}
 schema:
   instagram_sessionid: password?

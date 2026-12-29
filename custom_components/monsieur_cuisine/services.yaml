@@ -12,6 +12,15 @@ send_recipe:
       selector:
         text:
           multiline: true
+    request:
+      example: "Kürbissuppe für 2 ohne Sahne"
+      selector:
+        text:
+          multiline: true
+    add_to_shopping_list:
+      default: false
+      selector:
+        boolean:
     recipe_id:
       selector:
         number:
@@ -82,6 +91,15 @@ suggest_recipe_change:
       selector:
         boolean:
 delete_recipe:
+  fields:
+    recipe_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+add_to_shopping_list:
   fields:
     recipe_id:
       required: true

@@ -4,6 +4,18 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.13.0] – 2026-12-29
+### Added
+- Card: **add recipes** from one field – a link, a copied recipe or just a wish. The AI writes a recipe for the machine and says so.
+- Card: **voice input** using your speech-to-text entity; you check the text before anything is created.
+- **Shopping list** of your choice (any to-do list): tick a box while adding, or tap the button in a recipe. Existing items are extended, nothing is added twice. Action `add_to_shopping_list`.
+- Videos that show the recipe only **on screen** – with or without sound – are read from still frames by an AI that understands images.
+- Recipes linked in a video description are used directly.
+- Recipes in **other languages** are translated to German; every amount is checked against the original.
+- `send_recipe`: `request` and `add_to_shopping_list`.
+### Changed
+- The video add-on no longer needs operating system packages; if the build has no network, it fetches its parts on first start.
+
 ## [0.12.0] – 2026-12-29
 ### Added
 - The video helper is now a Home Assistant **add-on** in this repository; paste a video link and you are done.

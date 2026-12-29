@@ -17,7 +17,7 @@ COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "monsieu
 sys.path.insert(0, str(COMPONENT))
 
 from mcbridge import from_html, from_schema_org  # noqa: E402
-from mcbridge.ai_extract import build_instructions, page_text, parse_answer  # noqa: E402
+from mcbridge.ai_extract import build_instructions, is_german, page_text, parse_answer  # noqa: E402
 from mcbridge.article import find_linked_recipe  # noqa: E402
 from mcbridge.models import Recipe  # noqa: E402
 from mcbridge.sources import fill_times, looks_merged  # noqa: E402
@@ -32,7 +32,7 @@ class McApiError(Exception):
     pass
 
 
-NS = dict(ClientError=OSError, looks_merged=looks_merged, Any=object, asyncio=asyncio, urlparse=urlparse, from_html=from_html, from_schema_org=from_schema_org,
+NS = dict(is_german=is_german, ClientError=OSError, looks_merged=looks_merged, Any=object, asyncio=asyncio, urlparse=urlparse, from_html=from_html, from_schema_org=from_schema_org,
           build_instructions=build_instructions, page_text=page_text, parse_answer=parse_answer,
           find_linked_recipe=find_linked_recipe, Recipe=Recipe, HomeAssistantError=HomeAssistantError,
           HomeAssistant=object, ServiceCall=object, McClient=object, McApiError=McApiError,

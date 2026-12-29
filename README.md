@@ -109,20 +109,23 @@ The integration ships a dashboard card. Add it as a manual card (reload the brow
 ```yaml
 type: custom:monsieur-cuisine-recipes-card
 title: My recipes   # optional
+add: true           # optional, false hides the field for adding recipes
 ```
+
+**Add recipes** at the top of the card: paste a link or a recipe, or describe what you would like to cook. With a speech-to-text entity chosen in the settings you can also speak (needs https or the companion app). A wish is turned into a recipe by the AI; it has not been cooked by anyone, so check it first. Tick the box to put the ingredients on the shopping list chosen in the settings.
 
 It lists your recipes, shows ingredients and steps, and lets you edit or delete them. “Change with AI” uses the AI task from the integration settings: it shows what would change, and nothing is saved until you press *Apply*. The recipe text is sent to that AI, so pick a local model if it should stay at home, and one without tools or device control.
 
 **Recipes without machine settings** (most websites) only show text on the device. “Add machine settings” lets the AI estimate speeds, times, temperatures and weighing steps; you can also switch this on for every recipe you send in the integration settings. These are estimates – stay with the machine the first time.
 
-The same functions are available as actions: `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`. Recipes with automatic programs, several serving sizes or videos can be viewed and deleted, but not edited.
+The same functions are available as actions: `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`, `add_to_shopping_list`. Recipes with automatic programs, several serving sizes or videos can be viewed and deleted, but not edited.
 
 ## Recipes from short videos
 
 Two ways, both need an AI task chosen in the integration settings:
 
 - **Copy the caption** and send it as `text`. No access to the platform needed, and often enough.
-- **Send the link** with the optional [video helper](video-helper/README.md) – an add-on in this repository. It reads the caption and, if that contains no recipe, hands the sound to the speech-to-text service you chose.
+- **Send the link** with the optional [video helper](video-helper/README.md) – an add-on in this repository. It reads the caption and, if that contains no recipe, follows a linked recipe page, then hands the sound to the speech-to-text service you chose. If that is not enough, an AI with image recognition reads what is shown on screen.
 
 ## Translator limitations
 

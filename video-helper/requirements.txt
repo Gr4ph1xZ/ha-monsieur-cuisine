@@ -1,0 +1,5 @@
+yt-dlp[default,curl-cffi]
+# JavaScript-Laufzeit, ohne die YouTube nicht mehr zuverlässig geht
+deno
+# bringt ein fertiges ffmpeg mit, dadurch ohne Paketquellen des Betriebssystems
+imageio-ffmpeg

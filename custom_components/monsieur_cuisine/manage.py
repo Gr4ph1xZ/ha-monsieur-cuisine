@@ -16,16 +16,20 @@ from .const import (
     ATTR_INSTRUCTION,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
+    CONF_SHOPPING,
+    CONF_STT,
     DOMAIN,
     SERVICE_DELETE_RECIPE,
     SERVICE_GET_RECIPE,
     SERVICE_LIST_RECIPES,
+    SERVICE_SHOPPING,
     SERVICE_SUGGEST_CHANGE,
     SERVICE_UPDATE_RECIPE,
 )
 from .mcbridge import build_payload, recipe_from_api
 from .mcbridge.client import McApiError
 from .mcbridge.models import Recipe
+from .mcbridge.shopping import plan
 from .mcbridge.edit import (
     MAX_WISH,
     adapted,
@@ -111,6 +115,43 @@ async def suggest_change(client: Any, recipe_id: int, wish: str | None, entities
     return {"recipe_id": recipe_id, "recipe": to_edit(new), "changes": changes(old, new), "warnings": new.warnings}
 
 
+def _option(hass: HomeAssistant, key: str) -> str:
+    return next((e.options[key] for e in hass.config_entries.async_entries(DOMAIN) if e.options.get(key)), "")
+
+
+async def put_on_list(hass: HomeAssistant, title: str, ingredients: list[dict[str, Any]]) -> int:
+    """Zutaten auf die gewählte Einkaufsliste setzen, Vorhandenes ergänzen → Anzahl geänderter Artikel."""
+    entity_id = _option(hass, CONF_SHOPPING)
+    if not entity_id:
+        raise HomeAssistantError("Bitte zuerst in den Einstellungen der Integration eine Einkaufsliste auswählen.")
+    state = hass.states.get(entity_id)
+    if state is None or state.state == "unavailable":
+        raise HomeAssistantError(f"Die Einkaufsliste {entity_id} ist nicht verfügbar")
+    target = {"entity_id": entity_id}
+    answer = await hass.services.async_call("todo", "get_items", {**target, "status": ["needs_action"]},
+                                            blocking=True, return_response=True)
+    items = ((answer or {}).get(entity_id) or {}).get("items") or []
+    notes = int(state.attributes.get("supported_features") or 0) & 64  # Liste kennt Beschreibungen
+    todo = plan(items, title, ingredients)
+    if not notes:
+        # Schon vorhandene Artikel lassen sich ohne Notiz nicht ergänzen
+        todo = [t for t in todo if not t.get("uid")]
+    for entry in todo:
+        if uid := entry.get("uid"):
+            await hass.services.async_call("todo", "update_item", {**target, "item": uid, "description": entry["note"]}, blocking=True)
+        else:
+            data = {"item": entry["name"], "description": entry["note"]} if notes else {"item": f"{entry['name']} ({entry['note']})"}
+            await hass.services.async_call("todo", "add_item", {**target, **data}, blocking=True)
+    return len(todo)
+
+
+async def shop_recipe(hass: HomeAssistant, client: Any, recipe_id: int) -> dict[str, Any]:
+    recipe = recipe_from_api(await _load(client, recipe_id))
+    count = await put_on_list(hass, recipe.title, [
+        {"name": i.name, "amount": i.amount, "unit": i.unit} for g in recipe.groups for i in g.ingredients])
+    return {"recipe_id": recipe_id, "title": recipe.title, "items": count}
+
+
 async def delete_recipe(client: Any, recipe_id: int) -> dict[str, Any]:
     data = await _load(client, recipe_id)
     await client.delete_recipe(recipe_id)
@@ -134,7 +175,13 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
     def ask(entity_id: str, task: str, instructions: str) -> Any:
         return ask_ai(hass, entity_id, task, instructions)
 
-    register(SERVICE_LIST_RECIPES, {}, lambda c, d: list_recipes(c), SupportsResponse.ONLY)
+    async def listing(client: Any) -> dict[str, Any]:
+        # Damit die Karte nur zeigt, was eingerichtet ist
+        return {**await list_recipes(client), "features": {
+            "ai": bool(ai_entities(hass, None)), "speech": _option(hass, CONF_STT), "shopping_list": bool(_option(hass, CONF_SHOPPING))}}
+
+    register(SERVICE_LIST_RECIPES, {}, lambda c, d: listing(c), SupportsResponse.ONLY)
+    register(SERVICE_SHOPPING, _ID, lambda c, d: shop_recipe(hass, c, d[ATTR_RECIPE_ID]), SupportsResponse.OPTIONAL)
     register(SERVICE_GET_RECIPE, _ID, lambda c, d: get_recipe(c, d[ATTR_RECIPE_ID]), SupportsResponse.ONLY)
     register(SERVICE_UPDATE_RECIPE, {**_ID, vol.Required(ATTR_RECIPE): dict},
              lambda c, d: update_recipe(c, d[ATTR_RECIPE_ID], d[ATTR_RECIPE]), SupportsResponse.OPTIONAL, writes=True)

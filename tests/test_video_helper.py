@@ -1,6 +1,9 @@
 """Video-Dienst: Link prüfen, Rezept in der Bildunterschrift erkennen, Ablauf."""
 import importlib.util
+import base64
 import json
+import shutil
+import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -32,13 +35,14 @@ def test_recipe_detection():
 def fake(monkeypatch, caption, **info):
     calls = []
 
-    def download(url, folder, audio):
+    def download(url, folder, audio, video=False):
         calls.append(audio)
         if audio:
-            (Path(folder) / "a.mp3").write_bytes(b"x")
+            (Path(folder) / "a.m4a").write_bytes(b"x")
         return {"description": caption, "title": "T", "thumbnail": "https://x/y.jpg", **info}
 
     monkeypatch.setattr(helper, "_download", download)
+    monkeypatch.setattr(helper, "to_mp3", lambda path: path)
     monkeypatch.setattr(helper, "transcribe", lambda path: "Nimm 100 g Mehl")
     return calls
 
@@ -63,6 +67,24 @@ def test_sound_on_request(monkeypatch):
     fake(monkeypatch, "Lecker!", duration=5000)
     with pytest.raises(helper.HelperError, match="länger"):
         helper.extract(URL, audio=True)
+
+
+def test_frames_from_silent_video(monkeypatch, tmp_path):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg fehlt")
+
+    def download(url, folder, audio, video):
+        assert video and not audio
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=360x640:rate=10:duration=9",
+                        "-pix_fmt", "yuv420p", f"{folder}/a.mp4"], check=True)
+        return {"description": "Lecker!", "title": "T", "duration": 9}
+
+    monkeypatch.setattr(helper, "_download", download)
+    download("", str(tmp_path), False, True)
+    with pytest.raises(helper.HelperError, match="keinen Ton"):
+        helper.to_mp3(tmp_path / "a.mp4")
+    result = helper.extract(URL, frames=True)
+    assert 2 <= len(result["frames"]) <= 3 and all(base64.b64decode(f)[:2] == b"\xff\xd8" for f in result["frames"])
 
 
 def test_http(monkeypatch):

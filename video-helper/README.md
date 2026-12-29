@@ -1,6 +1,6 @@
 # Video-Dienst (optional)
 
-Liest aus einem Link zu Instagram, TikTok oder YouTube den Text mit dem Rezept: zuerst die Bildunterschrift, sonst den gesprochenen Ton. Läuft bei dir, speichert nichts dauerhaft und steuert Home Assistant nicht.
+Liest aus einem Link zu Instagram, TikTok oder YouTube den Text mit dem Rezept: zuerst die Bildunterschrift, sonst den gesprochenen Ton, sonst Einzelbilder für eine KI mit Bilderkennung. Läuft bei dir, speichert nichts dauerhaft und steuert Home Assistant nicht.
 
 ## Als Add-on in Home Assistant (empfohlen)
 
@@ -8,7 +8,7 @@ Liest aus einem Link zu Instagram, TikTok oder YouTube den Text mit dem Rezept: 
 2. „Rezepte aus Videos (Monsieur Cuisine)“ installieren und starten.
 3. Bei der Integration (Zahnrad) als Adresse `http://<Hostname des Add-ons>:8787` eintragen. Der Hostname steht auf der Info-Seite des Add-ons. Dort auch eine Spracherkennung wählen, dann werden gesprochene Rezepte mitgelesen.
 
-Danach reicht der Link im Dashboard.
+Danach reicht der Link im Dashboard. Beim ersten Start kann das Add-on ein bis zwei Minuten brauchen, bis es antwortet.
 
 ## Mit Docker
 

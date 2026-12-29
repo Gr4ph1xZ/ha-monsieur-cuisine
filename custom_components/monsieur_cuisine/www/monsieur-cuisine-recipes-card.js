@@ -23,6 +23,16 @@
       cook: "Kochen/Mixen", scale: "Waage", time: "Zeit (Sek.)", temp: "Temperatur (°C)", speed: "Stufe",
       reverse: "Linkslauf", weight: "Gewicht (g)", setSpeed: "Stufe", deleted: "gelöscht.",
       adjust: "Vorschlag selbst anpassen", check: "Bitte vor dem Kochen prüfen.",
+      add: "Rezept hinzufügen", addHint: "Link einfügen, Rezept hineinkopieren oder einfach beschreiben, was du kochen möchtest …",
+      addHintLink: "Link zu einem Rezept einfügen …", create: "Hinzufügen",
+      creating: "Das Rezept wird gelesen und gespeichert. Bei Videos und Wünschen kann das ein paar Minuten dauern.",
+      created: "ist jetzt in deinen Rezepten.", open: "Ansehen", toList: "Zutaten auf die Einkaufsliste",
+      shop: "Auf die Einkaufsliste", shopping: "Zutaten werden eingetragen …",
+      shopped: (n) => (n ? `${n} Artikel auf der Einkaufsliste ergänzt.` : "Alles steht schon auf der Einkaufsliste."),
+      speak: "Sprechen", stop: "Fertig", listening: "Ich höre zu … Tippe auf „Fertig“, wenn du alles gesagt hast.",
+      hearing: "Aufnahme wird verstanden …", heard: "Bitte kurz prüfen und bei Bedarf verbessern, dann auf „Hinzufügen“ tippen.",
+      nothing: "Ich habe nichts verstanden. Bitte noch einmal versuchen.",
+      noMic: "Das Mikrofon ist hier nicht verfügbar. Es braucht eine sichere Verbindung (https) oder die Home-Assistant-App und deine Erlaubnis.",
     },
     en: {
       title: "My recipes", search: "Search", reload: "Reload", empty: "No recipes yet.",
@@ -39,6 +49,16 @@
       cook: "Cook/mix", scale: "Scale", time: "Time (sec)", temp: "Temperature (°C)", speed: "Speed",
       reverse: "Reverse", weight: "Weight (g)", setSpeed: "speed", deleted: "deleted.",
       adjust: "Adjust suggestion myself", check: "Please check before cooking.",
+      add: "Add recipe", addHint: "Paste a link or a recipe, or just describe what you would like to cook …",
+      addHintLink: "Paste a link to a recipe …", create: "Add",
+      creating: "Reading and saving the recipe. Videos and wishes can take a few minutes.",
+      created: "is now in your recipes.", open: "View", toList: "Put ingredients on the shopping list",
+      shop: "Add to shopping list", shopping: "Adding ingredients …",
+      shopped: (n) => (n ? `${n} shopping list items updated.` : "Everything is already on the shopping list."),
+      speak: "Speak", stop: "Done", listening: "Listening … Tap “Done” when you are finished.",
+      hearing: "Understanding the recording …", heard: "Please check and correct if needed, then tap “Add”.",
+      nothing: "I did not understand anything. Please try again.",
+      noMic: "The microphone is not available here. It needs a secure connection (https) or the Home Assistant app, and your permission.",
     },
   };
 
@@ -80,6 +100,12 @@
     textarea { min-height: 88px; resize: vertical; }
     .fields { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin-top: 8px; }
     .ing { display: grid; gap: 6px; grid-template-columns: 70px 90px 1fr 44px; margin-top: 6px; }
+    .add { padding: 12px; margin-bottom: 16px; border: 1px solid var(--divider-color); border-radius: 14px; }
+    .add .row { margin-top: 10px; align-items: center; }
+    .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; flex: 1 1 220px; font-size: 1rem;
+      color: var(--primary-text-color); cursor: pointer; }
+    .tick input { flex: none; margin: 0; accent-color: var(--primary-color); }
+    button.rec { background: var(--error-color); border-color: transparent; color: #fff; }
     .box { padding: 12px; margin-top: 10px; border: 1px solid var(--divider-color); border-radius: 12px; }
     @media (max-width: 480px) { .ing { grid-template-columns: 56px 68px 1fr 44px; } dialog { padding: 14px; } }`;
 
@@ -141,6 +167,7 @@
         h("ha-card", {},
           h("div", { class: "head" }, h("h2", {}, this._config?.title || t.title),
             h("button", { class: "icon", title: t.reload, "aria-label": t.reload, onclick: () => this._load() }, "↻")),
+          this._config?.add === false ? "" : this._addForm(),
           h("input", { type: "search", placeholder: t.search, "aria-label": t.search, style: "margin-bottom:12px",
             oninput: (e) => { this._query = e.target.value.trim().toLowerCase(); this._draw(); } }),
           this._status, this._list),
@@ -160,7 +187,10 @@
       this._recipes = this._recipes || [];
       if (!this._recipes.length) this._status.replaceChildren(h("div", { class: "muted" }, this._t.loading));
       try {
-        this._recipes = (await this._call("list_recipes")).recipes;
+        const res = await this._call("list_recipes");
+        this._recipes = res.recipes;
+        this._features = res.features || {};
+        this._updateForm?.();
         this._status.replaceChildren();
         this._draw();
       } catch (err) {
@@ -177,6 +207,118 @@
           h("div", { class: "muted" }, [r.ready_in_min ? `${r.ready_in_min} ${t.min}` : "", r.status === "draft" ? t.draft : ""]
             .filter(Boolean).join(" · "))))));
       if (!hits.length) this._list.append(h("div", { class: "muted" }, this._query ? t.noHit : t.empty));
+    }
+
+    // --- Hinzufügen ---------------------------------------------------------
+    _addForm() {
+      const t = this._t;
+      const text = h("textarea", { "aria-label": t.add, placeholder: t.addHintLink, maxLength: 19000 });
+      const tick = h("input", { type: "checkbox" });
+      const label = h("label", { class: "tick", hidden: true }, tick, t.toList);
+      const box = h("div", { "aria-live": "polite" });
+      const say = (cls, ...c) => box.replaceChildren(h("div", { class: `msg ${cls}` }, ...c));
+      const mic = h("button", { hidden: true, onclick: () => this._speak(mic, text, say, go) }, t.speak);
+      const go = h("button", { class: "main", onclick: async () => {
+        const request = text.value.trim();
+        if (request.length < 3) { text.focus(); return; }
+        [go, mic, text, tick].forEach((e) => { e.disabled = true; });
+        say("", t.creating);
+        try {
+          const res = await this._call("send_recipe", { request, add_to_shopping_list: tick.checked });
+          text.value = "";
+          tick.checked = false;
+          say("", h("strong", {}, `„${res.title}“ `), t.created,
+            ...(res.warnings || []).map((w) => h("div", { class: "muted", style: "margin-top:6px" }, w)),
+            typeof res.shopping === "number" && h("div", { style: "margin-top:6px" }, t.shopped(res.shopping)) || "",
+            h("div", { class: "row" }, h("button", { onclick: () => this._open({ id: res.recipe_id, title: res.title }) }, t.open)));
+          this._load();
+        } catch (err) {
+          box.replaceChildren(this._error(err));
+        } finally {
+          [go, mic, text, tick].forEach((e) => { e.disabled = false; });
+        }
+      } }, t.create);
+      this._updateForm = () => {
+        const f = this._features;
+        label.style.display = f.shopping_list ? "" : "none";
+        mic.style.display = f.speech && f.ai ? "" : "none";
+        label.hidden = mic.hidden = false;
+        text.placeholder = f.ai ? t.addHint : t.addHintLink;
+      };
+      label.style.display = mic.style.display = "none";
+      return h("div", { class: "add" }, text, h("div", { class: "row" }, label, mic, go), box);
+    }
+
+    // Aufnehmen, bis noch einmal getippt wird; der Text landet zum Prüfen im Feld
+    async _speak(mic, text, say, go) {
+      const t = this._t;
+      if (this._recorder) { this._recorder.stop(); return; }
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: true, echoCancellation: true } });
+      } catch { say("error", t.noMic); return; }
+      const parts = [];
+      const recorder = this._recorder = new MediaRecorder(stream);
+      const limit = setTimeout(() => recorder.state !== "inactive" && recorder.stop(), 120000);
+      recorder.ondataavailable = (e) => parts.push(e.data);
+      recorder.onstop = async () => {
+        clearTimeout(limit);
+        this._recorder = null;
+        stream.getTracks().forEach((track) => track.stop());
+        mic.textContent = t.speak;
+        mic.classList.remove("rec");
+        mic.disabled = true;
+        say("", t.hearing);
+        try {
+          const heard = await this._transcribe(await this._pcm(new Blob(parts, { type: recorder.mimeType })));
+          if (!heard) { say("warn", t.nothing); return; }
+          text.value = `${text.value.trim()} ${heard}`.trim();
+          say("", t.heard);
+          text.focus();
+        } catch (err) {
+          say("error", err?.message || String(err));
+        } finally {
+          mic.disabled = go.disabled = false;
+        }
+      };
+      recorder.start();
+      go.disabled = true;
+      mic.textContent = t.stop;
+      mic.classList.add("rec");
+      say("", t.listening);
+    }
+
+    // Spracherkennungen erwarten 16 kHz, mono, 16 Bit
+    async _pcm(blob) {
+      const context = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        const sound = await context.decodeAudioData(await blob.arrayBuffer());
+        const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(sound.duration * 16000)), 16000);
+        const source = off.createBufferSource();
+        source.buffer = sound;
+        source.connect(off.destination);
+        source.start();
+        const data = (await off.startRendering()).getChannelData(0);
+        const out = new DataView(new ArrayBuffer(data.length * 2));
+        data.forEach((v, i) => out.setInt16(i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
+        return out.buffer;
+      } finally {
+        context.close();
+      }
+    }
+
+    async _transcribe(pcm) {
+      const path = `/api/stt/${this._features.speech}`;
+      const info = await this._hass.fetchWithAuth(path);
+      if (!info.ok) throw new Error(this._t.nothing);
+      const { languages } = await info.json();
+      const wanted = (this._hass.locale?.language || this._hass.language || "en").toLowerCase();
+      const language = languages.find((l) => l.toLowerCase() === wanted)
+        || languages.find((l) => l.toLowerCase().split(/[-_]/)[0] === wanted.split("-")[0]) || languages[0];
+      const res = await this._hass.fetchWithAuth(path, { method: "POST", body: pcm, headers: {
+        "X-Speech-Content": `format=wav; codec=pcm; sample_rate=16000; bit_rate=16; channel=1; language=${language}` } });
+      if (!res.ok) throw new Error(this._t.nothing);
+      return ((await res.json()).text || "").trim();
     }
 
     // --- Dialog ------------------------------------------------------------
@@ -226,7 +368,12 @@
       const r = full.recipe;
       const box = h("div", { "aria-live": "polite" });
       const actions = h("div", { class: "row" },
-        !full.not_editable && h("button", { class: "main", onclick: () => this._ai(full) }, t.ai),
+        this._features?.shopping_list && h("button", { class: "main", onclick: async (e) => {
+          const res = await this._work(box, [e.currentTarget], t.shopping,
+            () => this._call("add_to_shopping_list", { recipe_id: full.id }));
+          if (res) box.replaceChildren(h("div", { class: "msg" }, t.shopped(res.items)));
+        } }, t.shop),
+        !full.not_editable && h("button", { onclick: () => this._ai(full) }, t.ai),
         !full.not_editable && !r.steps.some((s) => s.setting && s.setting.weight === undefined)
           && h("button", { onclick: async (e) => {
             const res = await this._work(box, [e.currentTarget], t.thinking,
@@ -362,5 +509,5 @@
   customElements.define(TAG, RecipesCard);
   window.customCards = window.customCards || [];
   window.customCards.push({ type: TAG, name: "Monsieur Cuisine: Meine Rezepte",
-    description: "Eigene Rezepte ansehen, bearbeiten, per KI ändern und löschen." });
+    description: "Rezepte hinzufügen (Link, Text oder Sprache), ansehen, bearbeiten, per KI ändern und löschen." });
 })();

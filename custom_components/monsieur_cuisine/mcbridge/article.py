@@ -180,3 +180,37 @@ def find_linked_recipe(html: str, base_url: str) -> str | None:
                         and _RECIPE_PATH.match(u.path):
                     return f"https://www.chefkoch.de{u.path}"
     return None
+
+
+_NO_RECIPE_HOSTS = ("instagram.com", "tiktok.com", "youtube.com", "youtu.be", "facebook.com", "pinterest.", "amazon.", "amzn.",
+                    "linktr.ee", "patreon.com", "x.com", "twitter.com", "cookidoo.")
+
+
+def recipe_links(text: str) -> list[str]:
+    """Links aus einer Videobeschreibung, die laut ihrer Zeile zum Rezept führen (höchstens zwei).
+
+    Die Beschreibung ist fremder Inhalt: nur https und nur öffentliche Namen,
+    damit niemand Geräte im Heimnetz ansprechen lässt.
+    """
+    found: list[str] = []
+    lines = text.splitlines()
+    for number, line in enumerate(lines):
+        # „Rezept:“ steht oft in der Zeile über dem Link
+        context = line if not line.strip().startswith("http") or number == 0 else f"{lines[number - 1]} {line}"
+        if not re.search(r"rezept|recipe", context, re.I):
+            continue
+        for raw in re.findall(r"https://[^\s<>\"']+", line):
+            link = raw.rstrip(".,;:!)]")
+            parts = urlparse(link)
+            host = (parts.hostname or "").lower()
+            if (len(parts.path) > 1 and re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", host)
+                    and not host.endswith((".local", ".lan", ".home", ".internal", ".localdomain", ".box"))
+                    and not any(h in host for h in _NO_RECIPE_HOSTS) and link not in found):
+                found.append(link)
+    return found[:2]
+
+
+def same_dish(title: str, text: str) -> bool:
+    """Passt der Rezepttitel zum Video? Ein längeres Wort muss darin vorkommen."""
+    low = text.lower()
+    return any(w in low for w in re.findall(r"[^\W\d_]{5,}", title.lower()) if w not in ("rezept", "recipe", "einfach", "bester", "beste"))

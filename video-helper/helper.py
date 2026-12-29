@@ -1,12 +1,14 @@
 """Video-Dienst: Link zu einem Kurzvideo → Text mit dem Rezept.
 
 POST /extract {"url": "…"} → {"text", "image", "title", "recipe", "spoken"}
+POST /extract {"url": "…", "frames": true} → zusätzlich {"frames": [JPEG als base64]}
 
 Ohne ``audio`` wird nur die Beschreibung gelesen; ``recipe`` sagt, ob darin
 Mengenangaben stehen. Mit ``"audio": true`` kommt der Ton dazu: Entweder
 schreibt ihn der Dienst selbst ab (STT_URL, OpenAI-kompatibel), oder der
 Aufrufer bekommt ihn als ``pcm`` (16 kHz, mono, 16 Bit, base64) und nutzt die
-Spracherkennung von Home Assistant. ``image`` ist eine data:-Adresse (JPEG).
+Spracherkennung von Home Assistant. ``frames`` sind Bildbögen (je 2×2 Bilder)
+für Videos, in denen das Rezept nur eingeblendet wird. ``image`` ist eine data:-Adresse (JPEG).
 Es wird nichts dauerhaft gespeichert. Zum Ausprobieren auch als Befehl:
 
     python helper.py https://www.instagram.com/reel/…
@@ -17,6 +19,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -36,6 +39,7 @@ STT_LANGUAGE = os.environ.get("STT_LANGUAGE", "")
 COOKIES = os.environ.get("COOKIES_FILE", "/data/cookies.txt")
 OPTIONS = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))  # Einstellungen des Add-ons
 MAX_PCM_SECONDS = 600
+MAX_FRAMES = 40  # ergibt höchstens 10 Bögen
 
 _AMOUNT = re.compile(
     r"(?<![\w.])(?:\d+(?:[.,/]\d+)?|[½¼¾⅓⅔])\s*(?:g|gr|gramm|kg|ml|l|liter|el|tl|esslöffel|teelöffel|prisen?|stück|"
@@ -82,9 +86,18 @@ def explain(message: str, url: str = "") -> str:
     return "Die Plattform hat das Video nicht herausgegeben"
 
 
+def ffmpeg() -> str:
+    """ffmpeg des Systems, sonst das aus dem Python-Paket."""
+    if found := shutil.which("ffmpeg"):
+        return found
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
 def to_jpeg(data: bytes) -> str:
     """Vorschaubild (oft WebP) als JPEG in eine data:-Adresse packen."""
-    done = subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-frames:v", "1", "-vf", "scale='min(1280,iw)':-2",
+    done = subprocess.run([ffmpeg(), "-v", "error", "-i", "-", "-frames:v", "1", "-vf", "scale='min(1280,iw)':-2",
                            "-f", "mjpeg", "-q:v", "3", "-"], input=data, capture_output=True, timeout=30, check=False)
     return f"data:image/jpeg;base64,{base64.b64encode(done.stdout).decode()}" if done.stdout else ""
 
@@ -98,12 +111,12 @@ def _thumbnail(ydl, info: dict) -> str:
         return ""
 
 
-def _download(url: str, folder: str, audio: bool) -> dict:
+def _download(url: str, folder: str, audio: bool, video: bool = False) -> dict:
     import yt_dlp
 
     options = {"quiet": True, "no_warnings": True, "noplaylist": True, "noprogress": True, "socket_timeout": 20,
-               "outtmpl": f"{folder}/%(id)s.%(ext)s", "format": "bestaudio/worst", "skip_download": not audio,
-               "ignore_no_formats_error": not audio}
+               "outtmpl": f"{folder}/%(id)s.%(ext)s", "format": "bv*/b" if video else "bestaudio/worst",
+               "skip_download": not (audio or video), "ignore_no_formats_error": not (audio or video)}
     if Path(COOKIES).is_file():
         # Kopie: yt-dlp schreibt die Datei sonst um
         copy = Path(folder) / "cookies.txt"
@@ -113,16 +126,22 @@ def _download(url: str, folder: str, audio: bool) -> dict:
         copy = Path(folder) / "cookies.txt"
         copy.write_text(cookies, encoding="utf-8")
         options["cookiefile"] = str(copy)
-    if audio:
+    if audio or video:
         options["match_filter"] = yt_dlp.utils.match_filter_func(f"duration <=? {MAX_SECONDS}")
-        options["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "48"}]
+    if video:
+        options["format_sort"] = ["res:720"]  # reicht für Schrift im Bild
+    elif audio:
+        # manche Plattformen bieten nur Bild und Ton zusammen an
+        options["format"] = "bestaudio/worst*[acodec!=none]/worst"
+    if audio or video:
+        options["ffmpeg_location"] = ffmpeg()
     try:
         with yt_dlp.YoutubeDL(options) as ydl:
             if "/share/" in urlparse(url).path:  # Kurzlink aus „Teilen“ auflösen
                 url = check_url(ydl.urlopen(url).url)
-            info = ydl.extract_info(url, download=audio) or {}
+            info = ydl.extract_info(url, download=audio or video) or {}
             info = next(iter(info.get("entries") or [info]))
-            if not audio:
+            if not (audio or video):
                 info["image"] = _thumbnail(ydl, info)
             return info
     except yt_dlp.utils.DownloadError as err:
@@ -150,31 +169,56 @@ def transcribe(path: Path) -> str:
         raise HelperError("Die Spracherkennung hat nicht geantwortet") from err
 
 
+def to_mp3(path: Path) -> Path:
+    """Tonspur herauslösen; stumme Videos ergeben keine Datei."""
+    out = path.parent / "ton.mp3"
+    subprocess.run([ffmpeg(), "-v", "error", "-i", str(path), "-vn", "-t", str(MAX_SECONDS), "-ac", "1", "-b:a", "48k", str(out)],
+                   capture_output=True, timeout=240, check=False)
+    if not out.is_file() or out.stat().st_size < 500:
+        raise HelperError("Das Video hat keinen Ton")
+    return out
+
+
 def to_pcm(path: Path) -> str:
-    done = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-t", str(MAX_PCM_SECONDS), "-ac", "1", "-ar", "16000",
+    done = subprocess.run([ffmpeg(), "-v", "error", "-i", str(path), "-t", str(MAX_PCM_SECONDS), "-ac", "1", "-ar", "16000",
                            "-f", "s16le", "-"], capture_output=True, timeout=120, check=False)
     if done.returncode or not done.stdout:
         raise HelperError("Der Ton des Videos ist nicht lesbar")
     return base64.b64encode(done.stdout).decode()
 
 
-def extract(url: str, audio: bool = False) -> dict:
+def to_frames(path: Path, duration: float) -> list[str]:
+    """Gleichmäßig verteilte Bilder, je vier auf einem Bogen: weniger Bilder, Schrift bleibt lesbar."""
+    step = max(1.0, (duration or MAX_FRAMES) / MAX_FRAMES)
+    subprocess.run([ffmpeg(), "-v", "error", "-i", str(path), "-an", "-vf",
+                    f"fps=1/{step:.3f},scale='if(gt(iw,ih),800,540)':-2,tile=2x2:padding=6", "-frames:v", str(MAX_FRAMES // 4),
+                    "-q:v", "5", str(path.parent / "bogen%02d.jpg")], capture_output=True, timeout=240, check=False)
+    sheets = [base64.b64encode(p.read_bytes()).decode() for p in sorted(path.parent.glob("bogen*.jpg"))]
+    if not sheets:
+        raise HelperError("Die Bilder des Videos sind nicht lesbar")
+    return sheets
+
+
+def extract(url: str, audio: bool = False, frames: bool = False) -> dict:
     url = check_url(url)
     with _lock, tempfile.TemporaryDirectory() as folder:
-        info = _download(url, folder, audio)
+        info = _download(url, folder, audio and not frames, frames)
         caption = str(info.get("description") or "").strip()
         title = str(info.get("title") or "")
         if title and title not in caption:
             caption = f"{title}\n\n{caption}".strip()
         result = {"title": title, "text": caption, "image": info.get("image") or "",
                   "recipe": has_recipe(caption), "spoken": False}
-        if not audio:
+        if not (audio or frames):
             return result
         if (info.get("duration") or 0) > MAX_SECONDS:
             raise HelperError(f"Das Video ist länger als {MAX_SECONDS // 60} Minuten")
-        sound = next(iter(sorted(Path(folder).glob("*.mp3"))), None)
-        if sound is None:
-            raise HelperError("Das Video hat keinen Ton")
+        media = next((p for p in sorted(Path(folder).iterdir()) if p.suffix not in (".txt", ".part", ".ytdl")), None)
+        if media is None:
+            raise HelperError("Das Video ließ sich nicht laden")
+        if frames:
+            return {**result, "frames": to_frames(media, float(info.get("duration") or 0))}
+        sound = to_mp3(media)
         if not STT_URL:
             return {**result, "pcm": to_pcm(sound)}
         return {**result, "text": f"{caption}\n\nGesprochener Text:\n{transcribe(sound)}".strip(), "spoken": True}
@@ -199,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             size = int(self.headers.get("Content-Length") or 0)
             data = json.loads(self.rfile.read(min(size, 10000)))
-            self._reply(200, extract(data.get("url", ""), data.get("audio") is True))
+            self._reply(200, extract(data.get("url", ""), data.get("audio") is True, data.get("frames") is True))
         except HelperError as err:
             self._reply(422, {"error": str(err)})
         except (ValueError, AttributeError):

@@ -32,13 +32,17 @@
           "ai_task": "KI für unklare Rezeptseiten",
           "add_settings": "Fehlende Maschinenstufen ergänzen",
           "video_helper": "Adresse des Video-Dienstes",
-          "stt_entity": "Spracherkennung für Videos"
+          "stt_entity": "Spracherkennung",
+          "vision_ai": "KI mit Bilderkennung",
+          "shopping_list": "Einkaufsliste"
         },
         "data_description": {
           "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten.",
           "add_settings": "Nennt ein Rezept keine Stufen und Zeiten, schätzt die oben gewählte KI sie beim Senden. Das Rezept wird dafür an diese KI geschickt, Cookidoo-Rezepte nie. Beim ersten Kochen bitte dabeibleiben.",
           "video_helper": "Nur für Links zu Instagram, TikTok oder YouTube. Das passende Add-on liegt im selben GitHub-Projekt. Beispiel: http://hostname-des-add-ons:8787. Leer lassen, wenn du keinen Video-Dienst nutzt.",
-          "stt_entity": "Wird nur benutzt, wenn das Rezept nicht in der Bildunterschrift steht. Der Ton des Videos geht dann an diesen Dienst."
+          "stt_entity": "Für die Spracheingabe in der Karte und für Videos, in denen das Rezept gesprochen wird. Der Ton geht dann an diesen Dienst.",
+          "vision_ai": "Nur für Videos, in denen das Rezept nur eingeblendet oder gezeigt wird. Einzelbilder des Videos gehen dann an diese KI. Ohne Auswahl wird die KI oben benutzt, falls sie Bilder versteht.",
+          "shopping_list": "Hierhin kommen Zutaten, wenn du es beim Hinzufügen ankreuzt oder in einem Rezept antippst."
         }
       }
     }
@@ -128,6 +132,14 @@
         "return_errors": {
           "name": "Fehler zurückgeben",
           "description": "Liefert bei einem Fehler die Antwort „error“ mit dem Grund, statt abzubrechen. Praktisch für Skripte."
+        },
+        "request": {
+          "name": "Link, Text oder Wunsch",
+          "description": "Alles in einem Feld: ein Link, ein kopiertes Rezept oder ein Wunsch wie „Kürbissuppe für 2 ohne Sahne“. Aus einem Wunsch schreibt die gewählte KI ein Rezept."
+        },
+        "add_to_shopping_list": {
+          "name": "Auf die Einkaufsliste",
+          "description": "Setzt die Zutaten auf die in den Einstellungen gewählte Einkaufsliste."
         }
       }
     },
@@ -188,6 +200,16 @@
         "recipe_id": {
           "name": "Rezept-ID",
           "description": "ID eines eigenen Rezepts, siehe „Eigene Rezepte auflisten“."
+        }
+      }
+    },
+    "add_to_shopping_list": {
+      "name": "Rezept auf die Einkaufsliste",
+      "description": "Setzt die Zutaten eines eigenen Rezepts auf die in den Einstellungen gewählte Einkaufsliste. Vorhandene Artikel werden ergänzt, dieselbe Angabe kommt nie doppelt darauf.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept",
+          "description": "ID des eigenen Rezepts."
         }
       }
     }

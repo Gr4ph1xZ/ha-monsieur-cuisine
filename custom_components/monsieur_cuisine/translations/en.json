@@ -32,13 +32,17 @@
           "ai_task": "AI for unclear recipe pages",
           "add_settings": "Add missing machine settings",
           "video_helper": "Video helper address",
-          "stt_entity": "Speech-to-text for videos"
+          "stt_entity": "Speech recognition",
+          "vision_ai": "AI with image recognition",
+          "shopping_list": "Shopping list"
         },
         "data_description": {
           "ai_task": "AI tasks come from other integrations, e.g. OpenAI, Google Gemini or Ollama. First selected = asked first. Pick an AI task without tools (no access to Home Assistant): the text comes from third-party websites.",
           "add_settings": "If a recipe names no speeds and times, the AI chosen above estimates them when sending. The recipe is sent to that AI, Cookidoo recipes never are. Please stay with the machine the first time.",
           "video_helper": "Only for links to Instagram, TikTok or YouTube. The matching add-on is part of the same GitHub project. Example: http://addon-hostname:8787. Leave empty if you do not use a video helper.",
-          "stt_entity": "Only used if the caption does not contain the recipe. The sound of the video is then sent to this service."
+          "stt_entity": "For voice input in the card and for videos in which the recipe is spoken. The audio is sent to this service.",
+          "vision_ai": "Only for videos that merely show the recipe on screen. Still frames are sent to this AI. If empty, the AI above is used if it understands images.",
+          "shopping_list": "Ingredients go here when you tick the box while adding a recipe or tap the button in a recipe."
         }
       }
     }
@@ -128,6 +132,14 @@
         "return_errors": {
           "name": "Return errors",
           "description": "On failure, returns “error” with the reason instead of stopping. Handy in scripts."
+        },
+        "request": {
+          "name": "Link, text or wish",
+          "description": "All in one field: a link, a copied recipe or a wish such as “pumpkin soup for 2 without cream”. The selected AI writes a recipe from a wish."
+        },
+        "add_to_shopping_list": {
+          "name": "Add to shopping list",
+          "description": "Puts the ingredients on the shopping list selected in the settings."
         }
       }
     },
@@ -188,6 +200,16 @@
         "recipe_id": {
           "name": "Recipe ID",
           "description": "ID of one of your recipes, see “List own recipes”."
+        }
+      }
+    },
+    "add_to_shopping_list": {
+      "name": "Recipe to shopping list",
+      "description": "Puts the ingredients of one of your recipes on the shopping list selected in the settings. Existing items are extended, the same entry is never added twice.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe",
+          "description": "ID of your own recipe."
         }
       }
     }

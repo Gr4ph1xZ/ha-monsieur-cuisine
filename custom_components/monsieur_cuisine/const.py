@@ -43,11 +43,15 @@ SERVICE_GET_RECIPE = "get_recipe"
 SERVICE_UPDATE_RECIPE = "update_recipe"
 SERVICE_SUGGEST_CHANGE = "suggest_recipe_change"
 SERVICE_DELETE_RECIPE = "delete_recipe"
+SERVICE_SHOPPING = "add_to_shopping_list"
 ATTR_INSTRUCTION = "instruction"
 ATTR_ADD_SETTINGS = "add_settings"
 ATTR_URL = "url"
 ATTR_RECIPE = "recipe"
 ATTR_TEXT = "text"
+# Alles in einem: Link, Rezepttext oder freier Wunsch ("etwas mit Kürbis für 2")
+ATTR_REQUEST = "request"
+ATTR_SHOPPING = "add_to_shopping_list"
 MAX_TEXT_INPUT = 20000
 # Fehler als Antwort {"error": …} statt als Ausnahme (für Skripte)
 ATTR_RETURN_ERRORS = "return_errors"
@@ -66,6 +70,11 @@ CONF_ADD_SETTINGS = "add_settings"
 CONF_VIDEO_HELPER = "video_helper"
 # Spracherkennung (stt.*) für Videos, in denen das Rezept nur gesprochen wird
 CONF_STT = "stt_entity"
+# KI mit Bilderkennung für Videos, in denen das Rezept nur eingeblendet wird
+CONF_VISION = "vision_ai"
+# Einkaufsliste (todo.*), auf die Zutaten auf Wunsch kommen
+CONF_SHOPPING = "shopping_list"
+DATA_FRAMES = "frames"
 VIDEO_HOSTS = ("instagram.com", "tiktok.com", "youtube.com", "youtu.be")
 VIDEO_TIMEOUT = 300
 # Ersatzbild: Ohne Bild zeigt das Gerät ein Rezept nicht an
