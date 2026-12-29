@@ -58,6 +58,7 @@ Antworte ausschließlich mit {"steps": [...]} als JSON-Objekt, ohne Erklärung. 
 Ziel: Die Maschine übernimmt so viel wie sinnvoll möglich – abwiegen, zerkleinern, anbraten, kochen, rühren, kneten, pürieren.
 Regeln:
 - Jede Zutat, die in Gramm angegeben ist (ab 5 g), bekommt einen eigenen Schritt mit "setting": {"weight": Gramm}, auf 5 g gerundet, direkt bevor sie gebraucht wird. Gewogen wird direkt im Mixbehälter: Einwiegen ist zugleich Zugeben, also kein weiterer Schritt "zugeben". Das gilt auch für Flüssigkeiten und für Zutaten, die danach in eine Pfanne, Schüssel oder auf ein Blech kommen.
+- Stücke, die ganz bleiben sollen (Spalten, Scheiben, große Würfel, Ofenkartoffeln, Belag), schneidet, wendet und vermengt man von Hand. Die Maschine nur dort einsetzen, wo es das Gericht nicht schlechter macht.
 - Mengen in EL, TL, Prisen und Stück ohne Waage zugeben ("setting": null).
 - Zerkleinern, Mixen, Rühren, Kneten, Anbraten, Kochen, Köcheln: "setting": {"time_s": Sekunden, "temperature": 0 bis 130, "speed": 0 bis 10, "reverse": true/false}. Nur ganze Zahlen, ohne Erhitzen temperature 0. Zwiebeln, Knoblauch und Karotten zerkleinert das eingebaute Messer der Maschine, in groben Stücken hineingeben.
 - Backofen, Airfryer, Kühlschrank und Belegen: "setting": null. Nichts davon weglassen.
@@ -303,18 +304,23 @@ def _grams(i: Ingredient) -> int:
         return 0
 
 
+def _plain(text: str) -> str:
+    """Klein und ohne Umlaute: Quellen schreiben auch "Streukase"."""
+    return text.lower().translate(str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"}))
+
+
 def _keyword(name: str) -> str:
     """Hauptwort einer Zutat, klein und ohne Mehrzahl-Endung: "passierte Tomaten" → "tomat"."""
     base = re.sub(r"\(.*?\)", " ", name).split(",")[0]
     nouns = re.findall(r"\b[A-ZÄÖÜ][a-zäöüß]{2,}", base) or re.findall(r"[^\W\d_]{3,}", base)
-    word = max(nouns, key=len).lower() if nouns else ""
+    word = _plain(max(nouns, key=len)) if nouns else ""
     return re.sub(r"(en|er|es|n|e|s)$", "", word) if len(word) > 5 else word
 
 
 def uses(r: Recipe, texts: list[str]) -> list[list[str]]:
     """Je Schritt die Zutaten, die dort zum ersten Mal vorkommen."""
     out: list[list[str]] = [[] for _ in texts]
-    low = [t.lower() for t in texts]
+    low = [_plain(t) for t in texts]
     for i in (i for g in r.groups for i in g.ingredients):
         word = _keyword(i.name)
         place = next((n for n, t in enumerate(low) if word and re.search(rf"\b{re.escape(word)}|{re.escape(word)}\w{{0,2}}\b", t)), None)
@@ -330,10 +336,10 @@ def add_missing_scales(r: Recipe) -> int:
         grams, word = _grams(i), _keyword(i.name)
         if grams < 5 or not word:
             continue
-        if any(s.setting and s.setting.mode == "scale" and word in f"{s.title} {s.description}".lower() for s in r.steps):
+        if any(s.setting and s.setting.mode == "scale" and word in _plain(f"{s.title} {s.description}") for s in r.steps):
             continue
         name = re.sub(r"\s*\(.*?\)", "", i.name).split(",")[0].strip()
-        texts = [f"{s.title} {s.description}".lower() for s in r.steps]
+        texts = [_plain(f"{s.title} {s.description}") for s in r.steps]
         place = next((n for n, t in enumerate(texts) if word in t), None)
         if place is None:  # "Alles verrühren", "die restlichen Zutaten zugeben"
             place = next((n for n, t in enumerate(texts) if re.search(r"\balle[sn]?\b|\bzutaten\b|\brestliche", t)), None)
