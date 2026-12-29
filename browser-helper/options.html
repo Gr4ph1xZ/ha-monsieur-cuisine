@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Monsieur Cuisine – HA Login-Helfer – Einstellungen</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 520px; margin: 32px auto; color: #222; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input[type=url] { width: 100%; padding: 8px; box-sizing: border-box; font-size: 14px; }
+  p.hint { color: #555; font-size: 13px; line-height: 1.5; }
+  button { margin-top: 12px; padding: 8px 16px; cursor: pointer; }
+  #status { margin-left: 10px; color: #2e7d32; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h2>Cookidoo-Anbindung</h2>
+  <p class="hint">
+    Die Adresse bekommst du einmalig als Benachrichtigung in Home Assistant
+    angezeigt (nach dem Einrichten der Monsieur-Cuisine-Integration), Titel
+    „Cookidoo einrichten". Hier eintragen und einmal bei Cookidoo anmelden –
+    danach übermittelt dieses Add-on den Sitzungs-Cookie automatisch, auch
+    wenn er sich im Hintergrund erneuert.
+  </p>
+  <label for="webhook">Cookidoo-Cookie-Adresse aus Home Assistant</label>
+  <input type="url" id="webhook" placeholder="https://deine-ha-adresse/api/monsieur_cuisine/cookidoo_cookie/…">
+  <button id="save">Speichern</button>
+  <span id="status"></span>
+  <script src="options.js"></script>
+</body>
+</html>

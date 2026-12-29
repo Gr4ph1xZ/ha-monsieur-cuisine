@@ -30,6 +30,29 @@ Berechtigung laut Chrome: „Daten auf accounts.lidl.com lesen" – mehr nicht.
 Wenn du das Add-on nicht installieren willst, geht es auch **manuell**
 (im Einrichtungsdialog „Manuell" wählen).
 
+## Cookidoo einrichten (optional)
+
+Cookidoo (Thermomix-Rezeptportal) hat keinen einfachen Passwort-Login,
+sondern eine Anmeldung über einen externen Anbieter – eine vollautomatische
+Anmeldung ohne Browser ist deshalb nicht möglich. Stattdessen liest dieses
+Add-on nach deiner Anmeldung den Sitzungs-Cookie direkt aus dem Browser
+(etwas, das normales Seiten-JavaScript nicht darf) und schickt ihn an deine
+Home-Assistant-Instanz. Danach funktioniert der Cookidoo-Import, solange die
+Sitzung gültig bleibt – typischerweise mehrere Wochen –, und erneuert sich
+sogar automatisch mit, solange irgendwann mal wieder ein Cookidoo-Tab offen
+ist.
+
+1. In Home Assistant erscheint nach dem Einrichten der Integration einmalig
+   eine Benachrichtigung „Cookidoo einrichten" mit einer Adresse.
+2. Diese Adresse im Add-on eintragen: Rechtsklick aufs Add-on-Symbol (oder
+   `chrome://extensions` → Add-on → **Details** → **Erweiterungsoptionen**)
+   → Adresse einfügen → Speichern.
+3. Einmal ganz normal auf cookidoo.de einloggen. Das war's – kein Kopieren
+   von Cookies nötig.
+
+Läuft die Sitzung doch mal ab (z. B. nach sehr langer Pause), einfach erneut
+bei Cookidoo einloggen – der neue Cookie wird automatisch übermittelt.
+
 ## Firefox
 Firefox braucht eine kleine Anpassung (Manifest/Hintergrundskript) – kommt
 später. Zunächst für Chromium-Browser (Chrome, Edge, Brave, Vivaldi).

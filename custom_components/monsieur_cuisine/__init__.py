@@ -5,12 +5,15 @@ Inoffizielle Integration, keine Verbindung zu Lidl, SilverCrest oder Tecpal.
 from __future__ import annotations
 
 import logging
+import secrets
 
 import voluptuous as vol
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
@@ -22,14 +25,19 @@ from .const import (
     ATTR_RECIPE_ID,
     ATTR_URL,
     CONF_COMPANION_APP_ID,
+    CONF_COOKIDOO_COOKIE,
+    CONF_COOKIDOO_TOKEN,
     CONF_JWT,
     CONF_USER_ID,
+    COOKIDOO_COOKIE_PATH,
     DATA_ACCOUNT,
     DATA_LIVE,
     DOMAIN,
     EVENT_RECIPE_SENT,
     SERVICE_SEND_RECIPE,
 )
+from .cookidoo_fetch import cookidoo_headers_for_url
+from .cookidoo_http import ensure_cookidoo_view
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
@@ -83,8 +91,59 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+def _ensure_cookidoo_token(hass: HomeAssistant, entry: ConfigEntry) -> str:
+    """Zufälliges Token für die Cookidoo-Cookie-Adresse sicherstellen.
+
+    Liegt in ``entry.data`` (nicht ``options``), weil es sich – anders als
+    der Cookie selbst – nie ändert, solange der Eintrag besteht.
+    """
+    token = entry.data.get(CONF_COOKIDOO_TOKEN)
+    if not token:
+        token = secrets.token_urlsafe(24)
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_COOKIDOO_TOKEN: token}
+        )
+    return token
+
+
+def _notify_cookidoo_webhook_url(hass: HomeAssistant, entry: ConfigEntry, token: str) -> None:
+    """Einmalige Hinweis-Benachrichtigung mit der fertigen Cookidoo-Adresse.
+
+    Die Adresse muss der Nutzer in den Optionen des Browser-Helfers
+    eintragen (``browser-helper/options.html``). Nur einmal pro Eintrag
+    nötig – das Token ändert sich sonst nicht.
+    """
+    try:
+        base_url = get_url(hass, prefer_external=False)
+    except NoURLAvailableError:
+        _LOGGER.warning(
+            "Cookidoo-Cookie-Adresse: keine HA-Basis-Adresse ermittelbar, "
+            "Hinweis wird übersprungen."
+        )
+        return
+    webhook_url = f"{base_url}{COOKIDOO_COOKIE_PATH}/{entry.entry_id}/{token}"
+    persistent_notification.async_create(
+        hass,
+        title="Monsieur Cuisine – Cookidoo einrichten",
+        message=(
+            "Damit Cookidoo-Rezepte importiert werden können, trage diese "
+            "Adresse in den Optionen des Browser-Helfers "
+            "(`chrome://extensions` → Monsieur-Cuisine-Add-on → Details → "
+            "Optionen) ein, dann einmal bei Cookidoo anmelden:\n\n"
+            f"`{webhook_url}`\n\n"
+            "Der Helfer übermittelt danach automatisch den Sitzungs-Cookie – "
+            "kein manuelles Kopieren nötig."
+        ),
+        notification_id=f"{DOMAIN}_{entry.entry_id}_cookidoo_webhook",
+    )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     session = async_get_clientsession(hass)
+
+    ensure_cookidoo_view(hass)
+    cookidoo_token = _ensure_cookidoo_token(hass, entry)
+    _notify_cookidoo_webhook_url(hass, entry, cookidoo_token)
 
     def _save_jwt(jwt: str) -> None:
         # Der JWT wird ~stündlich erneuert → neuen Wert sofort speichern
@@ -180,7 +239,11 @@ def _register_services(hass: HomeAssistant) -> None:
 
         if url := call.data.get(ATTR_URL):
             session = async_get_clientsession(hass)
-            async with session.get(url, headers={"user-agent": "Mozilla/5.0 (Home Assistant)"}) as resp:
+            headers = {
+                "user-agent": "Mozilla/5.0 (Home Assistant)",
+                **cookidoo_headers_for_url(hass, url),
+            }
+            async with session.get(url, headers=headers) as resp:
                 html = await resp.text()
             try:
                 recipe = from_html(html)

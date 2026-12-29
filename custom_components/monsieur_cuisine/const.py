@@ -56,3 +56,17 @@ DATA_FLOW_TOKENS = "flow_tokens"
 DATA_FLOW_FINISHING = "flow_finishing"
 # Merker, dass die Empfangs-Adresse (HTTP-View) registriert ist
 DATA_VIEW_REGISTERED = "view_registered"
+
+# Cookidoo (Thermomix-Rezepte): Sitzungs-Cookie, das der Browser-Helfer
+# (oder manuell) hinterlegt, weil Cookidoo keinen einfachen Passwort-Login
+# bietet, sondern einen vollen OAuth2/OIDC-Flow über einen externen Anbieter.
+CONF_COOKIDOO_COOKIE = "cookidoo_cookie"
+CONF_COOKIDOO_COOKIE_UPDATED = "cookidoo_cookie_updated"
+CONF_COOKIDOO_TOKEN = "cookidoo_token"
+# Empfangs-Adresse für den Cookidoo-Cookie (Browser-Helfer -> HA).
+# Pfad enthält Entry-ID und ein zufälliges Token, damit nicht irgendwer im
+# Netz beliebige Cookies unterschieben kann (siehe cookidoo_http.py).
+COOKIDOO_COOKIE_PATH = f"/api/{DOMAIN}/cookidoo_cookie"
+DATA_COOKIDOO_VIEW_REGISTERED = "cookidoo_view_registered"
+# Cookidoo-Hosts, auf denen der hinterlegte Cookie mitgeschickt wird.
+COOKIDOO_HOSTS = ("cookidoo.de", "cookidoo.com", "cookidoo.international")
