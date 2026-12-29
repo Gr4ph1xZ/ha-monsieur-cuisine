@@ -107,11 +107,11 @@ def _ensure_cookidoo_token(hass: HomeAssistant, entry: ConfigEntry) -> str:
 
 
 def _notify_cookidoo_webhook_url(hass: HomeAssistant, entry: ConfigEntry, token: str) -> None:
-    """Einmalige Hinweis-Benachrichtigung mit der fertigen Cookidoo-Adresse.
+    """Hinweis-Benachrichtigung mit der fertigen Cookidoo-Adresse.
 
     Die Adresse muss der Nutzer in den Optionen des Browser-Helfers
-    eintragen (``browser-helper/options.html``). Nur einmal pro Eintrag
-    nötig – das Token ändert sich sonst nicht.
+    eintragen (``browser-helper/options.html``). Das Token bleibt pro
+    Eintrag gleich, die Adresse muss also nur einmal eingetragen werden.
     """
     try:
         base_url = get_url(hass, prefer_external=False)
@@ -143,7 +143,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     ensure_cookidoo_view(hass)
     cookidoo_token = _ensure_cookidoo_token(hass, entry)
-    _notify_cookidoo_webhook_url(hass, entry, cookidoo_token)
+    # Nur erinnern, solange noch kein Cookie angekommen ist
+    if not entry.options.get(CONF_COOKIDOO_COOKIE):
+        _notify_cookidoo_webhook_url(hass, entry, cookidoo_token)
 
     def _save_jwt(jwt: str) -> None:
         # Der JWT wird ~stündlich erneuert → neuen Wert sofort speichern
