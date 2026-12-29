@@ -18,3 +18,9 @@ send_recipe:
       default: false
       selector:
         boolean:
+    ai_task:
+      example: "ai_task.mein_modell"
+      selector:
+        entity:
+          domain: ai_task
+          multiple: true

@@ -4,8 +4,10 @@ Inoffizielle Integration, keine Verbindung zu Lidl, SilverCrest oder Tecpal.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
+from urllib.parse import urlparse
 
 import voluptuous as vol
 
@@ -20,6 +22,8 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
+    AI_TIMEOUT,
+    ATTR_AI_TASK,
     ATTR_DRY_RUN,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
@@ -30,6 +34,7 @@ from .const import (
     CONF_JWT,
     CONF_USER_ID,
     COOKIDOO_COOKIE_PATH,
+    COOKIDOO_HOSTS,
     DATA_ACCOUNT,
     DATA_LIVE,
     DOMAIN,
@@ -42,8 +47,10 @@ from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
 from .mcbridge import STATUS_DRAFT, STATUS_PRIVATE, build_payload, from_html, from_schema_org
+from .mcbridge.ai_extract import build_instructions, page_text, parse_answer
 from .mcbridge.article import find_linked_recipe
 from .mcbridge.client import JwtAuth, McApiError, McClient
+from .mcbridge.models import Recipe
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
@@ -65,6 +72,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Exclusive(ATTR_RECIPE, "quelle"): dict,
         vol.Optional(ATTR_RECIPE_ID): vol.Coerce(int),
         vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean,
+        vol.Optional(ATTR_AI_TASK): cv.entities_domain("ai_task"),
     }
 )
 
@@ -221,6 +229,79 @@ async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url:
         return None
 
 
+async def _publish_private(client: McClient, recipe: Recipe, created: dict, images: dict) -> dict:
+    """Neues Rezept auf "Privat" stellen, damit es am Gerät erscheint.
+
+    Die Schnittstelle legt neue Rezepte immer als Entwurf an, auch wenn
+    "private-publish" mitgeschickt wird (geprüft am 29.12.2026); erst das
+    anschließende Aktualisieren übernimmt den Status. Scheitert das, bleibt der
+    Entwurf bestehen – ein Fehler würde beim nächsten Versuch ein Duplikat anlegen.
+    """
+    try:
+        existing = await client.get_own_recipe(created["id"])
+        return await client.update_recipe(created["id"], build_payload(
+            recipe, existing=existing, status=STATUS_PRIVATE,
+            details_image=images["detailsImage"], thumbnail=images["thumbnail"],
+        ))
+    except (McApiError, KeyError) as err:
+        _LOGGER.warning("MC: Rezept %s bleibt Entwurf: %s", created.get("id"), err)
+        recipe.warnings.append(
+            "Rezept wurde angelegt, bleibt aber Entwurf – bitte auf monsieur-cuisine.com auf \"Privat\" stellen."
+        )
+        return created
+
+
+async def _recipe_from_url(hass, session, url: str, headers: dict, ai_entities: list[str]) -> Recipe:
+    """Rezeptseite laden und lesen: Rezeptdaten, Artikel, verlinktes Rezept, KI."""
+    async with session.get(url, headers=headers) as resp:
+        ok, html = resp.status < 400, await resp.text()
+    recipe: Recipe | None = None
+    error = "Kein Rezept auf der Seite gefunden"
+    try:
+        recipe = from_html(html)
+    except ValueError as err:
+        error = str(err)
+        # Video-Beiträge verlinken nur auf das eigentliche Rezept
+        if linked := find_linked_recipe(html, url):
+            async with session.get(linked, headers=headers) as resp:
+                ok, html = resp.status < 400, await resp.text()
+            try:
+                recipe = from_html(html)
+            except ValueError as err2:
+                error = str(err2)
+    if recipe is not None and recipe.groups and recipe.steps:
+        return recipe
+
+    # Cookidoo-Seiten sind an die Anmeldung gebunden und gehen nie an eine KI
+    host = (urlparse(url).hostname or "").lower()
+    cookidoo = any(host == h or host.endswith(f".{h}") for h in COOKIDOO_HOSTS)
+    if ok and ai_entities and not cookidoo:
+        text, image = page_text(html)
+        for entity_id in ai_entities:
+            try:
+                return await _recipe_from_ai(hass, entity_id, text, image)
+            except (ValueError, HomeAssistantError, TimeoutError) as err:
+                error = str(err) or "Die KI hat nicht rechtzeitig geantwortet"
+                _LOGGER.warning("MC: Rezept per %s nicht lesbar: %s", entity_id, error)
+    if recipe is not None:
+        return recipe
+    raise HomeAssistantError(error)
+
+
+async def _recipe_from_ai(hass: HomeAssistant, entity_id: str, text: str, image: str) -> Recipe:
+    async with asyncio.timeout(AI_TIMEOUT):
+        answer = await hass.services.async_call(
+            "ai_task", "generate_data",
+            {"task_name": "Rezept auslesen", "entity_id": entity_id,
+             "instructions": build_instructions(text)},
+            blocking=True, return_response=True,
+        )
+    data, warnings = parse_answer((answer or {}).get("data"), text, image)
+    recipe = from_schema_org(data)
+    recipe.warnings = warnings + recipe.warnings
+    return recipe
+
+
 def _register_services(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVICE_SEND_RECIPE):
         return
@@ -246,21 +327,9 @@ def _register_services(hass: HomeAssistant) -> None:
                 "user-agent": "Mozilla/5.0 (Home Assistant)",
                 **cookidoo_headers_for_url(hass, url),
             }
-            async with session.get(url, headers=headers) as resp:
-                html = await resp.text()
-            try:
-                recipe = from_html(html)
-            except ValueError as err:
-                # Video-Beiträge verlinken nur auf das eigentliche Rezept
-                linked = find_linked_recipe(html, url)
-                if linked is None:
-                    raise HomeAssistantError(str(err)) from err
-                async with session.get(linked, headers=headers) as resp:
-                    html = await resp.text()
-                try:
-                    recipe = from_html(html)
-                except ValueError as err2:
-                    raise HomeAssistantError(str(err2)) from err2
+            recipe = await _recipe_from_url(
+                hass, session, url, headers, call.data.get(ATTR_AI_TASK) or []
+            )
         elif data := call.data.get(ATTR_RECIPE):
             recipe = from_schema_org(data)
         else:
@@ -317,6 +386,8 @@ def _register_services(hass: HomeAssistant) -> None:
                     thumbnail=(images or {}).get("thumbnail"),
                 )
                 result = await client.create_recipe(payload)
+                if images and result.get("status") != STATUS_PRIVATE:
+                    result = await _publish_private(client, recipe, result, images)
         except McApiError as err:
             raise HomeAssistantError(f"Monsieur Cuisine: {err}") from err
 

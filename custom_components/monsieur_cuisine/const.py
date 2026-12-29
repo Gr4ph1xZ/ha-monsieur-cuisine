@@ -42,6 +42,10 @@ ATTR_URL = "url"
 ATTR_RECIPE = "recipe"
 ATTR_RECIPE_ID = "recipe_id"
 ATTR_DRY_RUN = "dry_run"
+# KI-Aufgaben (ai_task.*), die der Reihe nach versucht werden, wenn eine Seite
+# kein lesbares Rezept enthält. Ohne Angabe wird keine KI benutzt.
+ATTR_AI_TASK = "ai_task"
+AI_TIMEOUT = 120
 
 EVENT_RECIPE_SENT = f"{DOMAIN}_recipe_sent"
 

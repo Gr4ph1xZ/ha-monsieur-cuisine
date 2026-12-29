@@ -92,6 +92,10 @@
         "dry_run": {
           "name": "Nur Vorschau",
           "description": "Nichts anlegen, nur die erkannten Schritte zurückgeben."
+        },
+        "ai_task": {
+          "name": "KI für unklare Seiten",
+          "description": "Wird nur benutzt, wenn die Seite kein lesbares Rezept enthält. Mehrere werden der Reihe nach versucht."
         }
       }
     }

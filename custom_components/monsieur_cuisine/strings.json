@@ -92,6 +92,10 @@
         "dry_run": {
           "name": "Preview only",
           "description": "Do not create anything, just return the detected steps."
+        },
+        "ai_task": {
+          "name": "AI for unclear pages",
+          "description": "Only used when the page has no readable recipe. Several are tried in order."
         }
       }
     }
