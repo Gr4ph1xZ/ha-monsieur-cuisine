@@ -59,6 +59,7 @@ class Step:
     title: str
     description: str = ""
     setting: MachineSetting | None = None
+    source: int = 0  # Schritt der klassischen Version, aus dem dieser entstand (ab 1)
 
 
 @dataclass
@@ -89,6 +90,8 @@ class Recipe:
     groups: list[IngredientGroup] = field(default_factory=list)
     steps: list[Step] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    video_url: str = ""  # Quelle war ein Video: Bilder lassen sich daraus wählen
+    stills: list[bytes] = field(default_factory=list, repr=False)
 
     def preview(self) -> str:
         """Lesbare Vorschau, z. B. für die Kommandozeile."""

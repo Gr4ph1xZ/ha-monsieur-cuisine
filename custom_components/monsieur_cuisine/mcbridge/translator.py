@@ -118,7 +118,7 @@ def _clean(text: str) -> str:
     return text.strip(" ,;")
 
 
-_TITLE_MAX_SOFT = 50
+_TITLE_MAX_SOFT = MAX_TITLE
 
 
 def _cap(t: str) -> str:
@@ -128,11 +128,15 @@ def _cap(t: str) -> str:
 def _shorten(t: str, limit: int = _TITLE_MAX_SOFT) -> str:
     if len(t) <= limit:
         return t
+    # lieber ein ganzer Satzteil als ein abgeschnittener Satz
+    parts = [m.start() for m in re.finditer(r",|;|\s(?:und|oder|bis|dann|sowie)\s", t) if 15 <= m.start() <= limit]
+    if parts:
+        return t[:parts[-1]].rstrip(" ,;")
     return t[: limit - 1].rsplit(" ", 1)[0].rstrip(",;") + "…"
 
 
 def make_title(text: str) -> str:
-    """Kurzer Titel: erster Satz, bis zum ersten Komma, höchstens ~50 Zeichen."""
+    """Kurzer Titel: erster Satz, bis zum ersten Komma, höchstens 80 Zeichen."""
     first = _sentences(_clean(text))[0] if text.strip() else ""
     first = re.sub(r"^[A-ZÄÖÜa-zäöü]+:\s*", "", first).rstrip(".!")  # "Boden: …" → "…"
     head = re.split(r"[,;:–]", first, maxsplit=1)[0].strip()
@@ -163,7 +167,15 @@ def _chunks(text: str, limit: int = MAX_DESCRIPTION) -> list[str]:
     if len(text) <= limit:
         return [text]
     out, cur = [], ""
+    pieces: list[str] = []
     for s in _sentences(text):
+        while len(s) > limit:  # überlanger Satz: am letzten Komma oder Leerzeichen teilen
+            cut = max(s.rfind(", ", 40, limit) + 1, 0) or s.rfind(" ", 1, limit)
+            cut = cut if cut > 0 else limit
+            pieces.append(s[:cut].strip())
+            s = s[cut:].strip()
+        pieces.append(s)
+    for s in pieces:
         if cur and len(cur) + 1 + len(s) > limit:
             out.append(cur)
             cur = s
@@ -171,7 +183,7 @@ def _chunks(text: str, limit: int = MAX_DESCRIPTION) -> list[str]:
             cur = f"{cur} {s}".strip()
     if cur:
         out.append(cur)
-    return [c[:limit] for c in out]
+    return out
 
 
 # --- Schritte --------------------------------------------------------------
@@ -222,7 +234,9 @@ def translate_step(text: str, warnings: list[str]) -> list[Step]:
             if scale:
                 flush()
                 desc = _clean(sentence)
-                steps.append(Step(title=make_title(desc), description=desc[:MAX_DESCRIPTION],
+                *before, desc = _chunks(desc)
+                steps += [Step(title=make_title(c), description=c) for c in before]
+                steps.append(Step(title=make_title(desc), description=desc,
                                   setting=MachineSetting(mode="scale", weight=int(scale.group(1)))))
             else:
                 pending.append(sentence)
@@ -231,9 +245,10 @@ def translate_step(text: str, warnings: list[str]) -> list[Step]:
         rest = sentence
         for m, _ in settings:
             rest = rest.replace(m.group(), "")
-        desc = _clean(rest)
+        *before, desc = _chunks(_clean(rest))
+        steps += [Step(title=make_title(c), description=c) for c in before]
         for _, st in settings:
-            steps.append(Step(title=machine_title(desc), description=desc[:MAX_DESCRIPTION], setting=st))
+            steps.append(Step(title=machine_title(desc), description=desc, setting=st))
     flush()
     return steps
 

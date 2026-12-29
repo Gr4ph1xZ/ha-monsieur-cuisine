@@ -21,6 +21,48 @@ def _key(name: str) -> str:
     return "ei" if low == "eier" else re.sub(r"(en|n|e|s)$", "", low)
 
 
+# Steht meist im Schrank
+_PANTRY = re.compile(
+    r"(?:salz|pfeffer|pfefferkörner|öl|essig|gewürze?|gewürzmischung|(?:getrocknete|italienische) kräuter|kräuter der provence|"
+    r"paprikapulver|chiliflocken|chilipulver|cayenne|curry|currypulver|kreuzkümmel|kümmel|zimt|muskat|muskatnuss|oregano|majoran|"
+    r"lorbeerblatt|lorbeerblätter|kurkuma|knoblauchpulver|zwiebelpulver|backpulver|natron|vanillezucker|speisestärke|brühpulver|"
+    r"sojasauce|sojasoße|senf|süßstoff|zum bestäuben|zum (?:an)?braten)\b|\b(?:fett|mehl|öl) für", re.I)
+_SMALL = {"el", "tl", "prise", "prisen", "msp."}
+
+
+def is_pantry(ing: dict) -> bool:
+    """Gewürze, Öl und Löffelmengen: vorhanden oder nicht extra zu kaufen."""
+    name, _ = split_ingredient(str(ing.get("name") or ""))
+    return (name.lower() in _SKIP or bool(_PANTRY.search(name)) or bool(_PANTRY.search(str(ing.get("name") or "")))
+            or str(ing.get("unit") or "").lower() in _SMALL)
+
+
+def suggestions(items: list[dict], ingredients: list[dict], skipped: dict[str, int]) -> list[dict]:
+    """Zutaten mit Vorauswahl. ``skipped``: wie oft eine Zutat zuletzt hintereinander abgewählt wurde."""
+    listed = {_key(i.get("summary") or "") for i in items}
+    out = []
+    for number, ing in enumerate(ingredients):
+        name, _ = split_ingredient(str(ing.get("name") or ""))
+        if name:
+            out.append({**ing, "index": number, "on_list": _key(name) in listed,
+                        "selected": not is_pantry(ing) and skipped.get(_key(name), 0) < 2})
+    return out
+
+
+def learn(ingredients: list[dict], chosen: set[int], skipped: dict[str, int]) -> dict[str, int]:
+    """Zweimal nacheinander abgewählt: künftig nicht mehr vorauswählen. Einmal gewählt: wieder wie vorher."""
+    new = dict(skipped)
+    for number, ing in enumerate(ingredients):
+        if is_pantry(ing):
+            continue
+        key = _key(split_ingredient(str(ing.get("name") or ""))[0])
+        if number in chosen:
+            new.pop(key, None)
+        elif key:
+            new[key] = min(new.get(key, 0) + 1, 9)
+    return new
+
+
 def note(amount: str, unit: str, extra: str, title: str) -> str:
     amount = re.sub(r"^(\d+)\.(\d+)$", r"\1,\2", str(amount or ""))
     text = f"{amount} {unit or ''}".strip()

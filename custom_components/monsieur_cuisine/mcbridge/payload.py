@@ -52,6 +52,15 @@ def _show_weight(title: str, text: str, weight: int) -> tuple[str, str]:
     return title, text
 
 
+def _whole_sentences(text: str, limit: int) -> str:
+    """Kürzen, ohne mitten im Satz oder Wort abzubrechen."""
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    end = max(head.rfind(x) for x in (". ", "! ", "? "))
+    return head[:end + 1] if end > 40 else head[:limit - 1].rsplit(" ", 1)[0].rstrip(" ,;") + "…"
+
+
 def _step_payload(step: Step) -> dict[str, Any]:
     out: dict[str, Any] = {"id": None, "title": step.title, "description": step.description, "ingredients": []}
     s = step.setting
@@ -137,7 +146,7 @@ def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
         "languageLocale": "de-DE",
         "deviceTypeIds": [DEVICE_MC_SMART],
         "title": recipe.title,
-        "description": recipe.description[:MAX_RECIPE_DESCRIPTION],
+        "description": _whole_sentences(recipe.description, MAX_RECIPE_DESCRIPTION),
         "complexityId": recipe.complexity_id,
         "allowSocialSharing": False,
         "categoryIds": recipe.category_ids,
