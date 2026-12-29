@@ -23,6 +23,20 @@
       "reauth_account_mismatch": "This sign-in belongs to a different account. Please sign in with the same account that was set up originally."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Monsieur Cuisine – Settings",
+        "description": "Recipe pages are normally read without AI. Only when a page has no readable recipe is its text sent to the AI tasks chosen here, in order, until one answers. With nothing selected, no AI is ever used. Cookidoo pages are never sent to an AI.",
+        "data": {
+          "ai_task": "AI for unclear recipe pages"
+        },
+        "data_description": {
+          "ai_task": "AI tasks come from other integrations, e.g. OpenAI, Google Gemini or Ollama. First selected = asked first. Pick an AI task without tools (no access to Home Assistant): the text comes from third-party websites."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "cloud_connection": {
@@ -95,7 +109,7 @@
         },
         "ai_task": {
           "name": "AI for unclear pages",
-          "description": "Only used when the page has no readable recipe. Several are tried in order."
+          "description": "Only used when the page has no readable recipe. Several are tried in order. If omitted, the choice in the integration settings applies."
         }
       }
     }

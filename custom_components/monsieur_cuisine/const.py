@@ -46,6 +46,8 @@ ATTR_DRY_RUN = "dry_run"
 # kein lesbares Rezept enthält. Ohne Angabe wird keine KI benutzt.
 ATTR_AI_TASK = "ai_task"
 AI_TIMEOUT = 120
+# Dieselbe Auswahl dauerhaft in den Optionen des Eintrags
+CONF_AI_TASK = "ai_task"
 
 EVENT_RECIPE_SENT = f"{DOMAIN}_recipe_sent"
 

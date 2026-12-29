@@ -5,22 +5,22 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MrVain74/ha-monsieur-cuisine/actions/workflows/tests.yml"><img src="https://github.com/MrVain74/ha-monsieur-cuisine/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
-  <a href="https://github.com/MrVain74/ha-monsieur-cuisine/actions/workflows/hassfest.yml"><img src="https://github.com/MrVain74/ha-monsieur-cuisine/actions/workflows/hassfest.yml/badge.svg" alt="hassfest"></a>
+  <a href="https://github.com/Gr4ph1xZ/ha-monsieur-cuisine/actions/workflows/tests.yml"><img src="https://github.com/Gr4ph1xZ/ha-monsieur-cuisine/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/Gr4ph1xZ/ha-monsieur-cuisine/actions/workflows/hassfest.yml"><img src="https://github.com/Gr4ph1xZ/ha-monsieur-cuisine/actions/workflows/hassfest.yml/badge.svg" alt="hassfest"></a>
   <img src="https://img.shields.io/badge/HACS-custom-41BDF5.svg" alt="HACS custom">
-  <img src="https://img.shields.io/github/v/release/MrVain74/ha-monsieur-cuisine?sort=semver&display_name=tag" alt="Release">
-  <img src="https://img.shields.io/github/license/MrVain74/ha-monsieur-cuisine" alt="License">
+  <img src="https://img.shields.io/github/v/release/Gr4ph1xZ/ha-monsieur-cuisine?sort=semver&display_name=tag" alt="Release">
+  <img src="https://img.shields.io/github/license/Gr4ph1xZ/ha-monsieur-cuisine" alt="License">
 </p>
 
 <p align="center">
-  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=MrVain74&repository=ha-monsieur-cuisine&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Gr4ph1xZ&repository=ha-monsieur-cuisine&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
 </p>
 
 > ⚠️ **Unofficial.** Not affiliated with Lidl, SilverCrest or Tecpal. Uses the undocumented
 > cloud interface of the Monsieur Cuisine app. May break at any time if the vendor changes things.
 > For your own account only, gentle polling (max. 1 request/second, every 15 minutes).
 
-**Status: Alpha (v0.4.12)** – tested with the *Monsieur Cuisine Smart* (MC3.0).
+**Status: Alpha** – tested with the *Monsieur Cuisine Smart* (MC3.0).
 
 👉 **Setup guide:** [`docs/SETUP.md`](docs/SETUP.md) · **How it works:** [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) · Deutsch: [Einrichtung](docs/EINRICHTUNG.md) · [Funktionsweise](docs/FUNKTIONSWEISE.md)
 
@@ -40,13 +40,16 @@
 | Feature | State |
 |---|---|
 | **Send recipe** (`monsieur_cuisine.send_recipe`): a recipe page (schema.org/Recipe, e.g. Chefkoch, Mealie) or JSON → your own recipe with **machine steps** | ✅ format verified |
+| Recipes from **magazine articles** without recipe data (German headings) | ✅ |
+| **Cookidoo** recipes, with your own account and the browser helper | ✅ unofficial, may break |
+| **AI fallback** for unclear pages – any `ai_task` entity, chosen in the integration settings, off by default | ✅ optional |
 | **Step translator**: “30 sec/speed 5”, “10 min/100 °C/reverse/speed 1”, “weigh 250 g” → device values | ✅ |
 | Sensor *Own recipes* | ✅ |
 | Diagnostic *Cloud connection* (device currently connected to the cloud) | ✅ |
 | Sign-in (Lidl login directly in Home Assistant) | ✅ setup dialog |
 | **Live cooking status** (cooking state, mode, target temperature, speed, remaining time, recipe & step, preheating, scale) | ✅ via the cloud (gRPC push), decoded – for the MC Smart |
 | **Shopping list** as a to-do list, **weekly planner** as a calendar | ✅ read-only (ticking/adding still to come) |
-| Save recipe as “private” (shows up on the device) | ⏳ needs image upload – draft for now, add the picture on the website |
+| Save recipe as “private” (shows up on the device), including the picture | ✅ stays a draft if the page has no picture |
 
 ## Entities
 
@@ -95,7 +98,7 @@ steps:
 warnings: []
 ```
 
-Without `dry_run` the recipe is created as a **draft** in your account (`recipe_id` in the response).
+Without `dry_run` the recipe is created in your account – “private” with a picture, otherwise as a **draft** (`recipe_id` in the response).
 With `recipe_id` an existing recipe of yours is overwritten.
 
 ## Translator limitations
@@ -121,7 +124,8 @@ read alongside the page can catch it, so there is **one** sign-in path:
 - **The browser helper:** a tiny add-on from
   [`browser-helper/`](browser-helper/) catches the redirect and hands the code to
   Home Assistant. The setup dialog then finishes on its own – not even a click.
-  The add-on may only read redirects from `accounts.lidl.com` and nothing else.
+  For the sign-in it only reads redirects from `accounts.lidl.com`; it reads
+  `cookidoo.de` cookies only if you set up the optional Cookidoo import.
 
 Your e-mail, password and the captcha always stay between you and Lidl; the
 captcha is never bypassed.
@@ -131,7 +135,7 @@ Step-by-step: [`docs/SETUP.md`](docs/SETUP.md) (Deutsch: [`docs/EINRICHTUNG.md`]
 ## Testing & other models
 
 Want to help? Bug reports and wishes go to the
-[issues](https://github.com/MrVain74/ha-monsieur-cuisine/issues). Owners of other
+[issues](https://github.com/Gr4ph1xZ/ha-monsieur-cuisine/issues). Owners of other
 models (MC Compact / Connect / Plus) can help add support by capturing a short
 debug log – see [`docs/TESTING.md`](docs/TESTING.md) (Deutsch:
 [`docs/TESTEN.md`](docs/TESTEN.md)).
@@ -148,6 +152,6 @@ The `mcbridge` library has no dependency on Home Assistant.
 
 ## Author
 
-Built by **MrVain74** ([@MrVain74](https://github.com/MrVain74)). Unofficial, not affiliated with Lidl, SilverCrest or Tecpal. Thanks to everyone helping to test.
+Originally built by **MrVain74** ([original repository](https://github.com/MrVain74/ha-monsieur-cuisine)). This fork is maintained by [@Gr4ph1xZ](https://github.com/Gr4ph1xZ). Unofficial, not affiliated with Lidl, SilverCrest or Tecpal. Thanks to everyone helping to test.
 
 License: MIT

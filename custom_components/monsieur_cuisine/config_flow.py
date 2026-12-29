@@ -32,12 +32,15 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
+from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .const import (
     CALLBACK_PATH,
+    CONF_AI_TASK,
     DATA_FLOW_FINISHING,
     CONF_COMPANION_APP_ID,
     CONF_JWT,
@@ -60,7 +63,7 @@ _LOGGER = logging.getLogger(__name__)
 # Link zum Browser-Helfer – als Platzhalter in die Texte gereicht. hassfest
 # verbietet URLs direkt in den Übersetzungen (strings.json/translations), darum
 # steht der Link hier im Code und nicht im Text.
-HELPER_LINK = "https://github.com/MrVain74/ha-monsieur-cuisine/tree/main/browser-helper"
+HELPER_LINK = "https://github.com/Gr4ph1xZ/ha-monsieur-cuisine/tree/main/browser-helper"
 
 
 def _b64url(obj: dict) -> str:
@@ -73,6 +76,11 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
     # ohne in migration.migrate_data einen Umzug (und einen Test) zu ergänzen –
     # sonst erzwingt ein Update eine neue Anmeldung.
     VERSION = 2
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return McOptionsFlow()
 
     def __init__(self) -> None:
         self._pkce: PkcePair | None = None
@@ -274,3 +282,27 @@ class McConfigFlow(ConfigFlow, domain=DOMAIN):
         daten = self.hass.data.get(DOMAIN, {})
         daten.get(DATA_FLOW_TOKENS, {}).pop(self.flow_id, None)
         daten.get(DATA_FLOW_FINISHING, set()).discard(self.flow_id)
+
+
+class McOptionsFlow(OptionsFlow):
+    """Einstellungen eines bestehenden Eintrags (Zahnrad in der Übersicht)."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        options = self.config_entry.options
+        if user_input is not None:
+            # In den Optionen liegt auch der Cookidoo-Cookie. Deshalb nur das
+            # eigene Feld ändern; ein leeres Feld schickt HA gar nicht mit.
+            return self.async_create_entry(
+                data={**options, CONF_AI_TASK: user_input.get(CONF_AI_TASK, [])}
+            )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({
+                vol.Optional(
+                    CONF_AI_TASK,
+                    description={"suggested_value": options.get(CONF_AI_TASK, [])},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="ai_task", multiple=True)
+                ),
+            }),
+        )

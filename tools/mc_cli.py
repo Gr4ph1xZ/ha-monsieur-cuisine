@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kommandozeile zum Testen von mcbridge.
 
-  mc_cli.py preview  --rezeptbuch http://192.168.1.230:8096/api/rezepte/3
+  mc_cli.py preview  --rezeptbuch http://homeserver.local:8096/api/rezepte/3
   mc_cli.py preview  --schema rezept.json        (schema.org/Recipe als JSON-LD)
   mc_cli.py payload  --rezeptbuch URL [-o out.json]
   mc_cli.py parse    "10 Min./100 °C/Stufe 1"

@@ -16,7 +16,7 @@
 
 ## 1. Installation über HACS (benutzerdefiniertes Repository)
 1. HACS → oben rechts **⋮** → **Benutzerdefinierte Repositorys**.
-2. Repository: `https://github.com/MrVain74/ha-monsieur-cuisine`, Kategorie **Integration**, hinzufügen.
+2. Repository: `https://github.com/Gr4ph1xZ/ha-monsieur-cuisine`, Kategorie **Integration**, hinzufügen.
 3. In HACS **„Monsieur Cuisine (inoffiziell)"** suchen und **herunterladen**.
 4. **Home Assistant neu starten**.
 
@@ -46,8 +46,8 @@ Helfers ohne Klick durch.
 4. Der Helfer übergibt den Anmelde-Code automatisch an Home Assistant. Der
    Dialog **schließt sich von allein**, das Gerät ist eingerichtet.
 
-Der Helfer darf ausschließlich Weiterleitungen von `accounts.lidl.com` mitlesen
-und sonst nichts. Passwort und Captcha bleiben vollständig bei dir und bei Lidl.
+Für die Anmeldung liest der Helfer nur Weiterleitungen von `accounts.lidl.com` mit.
+Cookidoo-Cookies überträgt er nur, wenn du das selbst einrichtest (siehe Abschnitt 5). Passwort und Captcha bleiben vollständig bei dir und bei Lidl.
 
 ## 4. Was du bekommst
 - **Gerät „Monsieur Cuisine Smart"** mit:
@@ -65,7 +65,34 @@ und sonst nichts. Passwort und Captcha bleiben vollständig bei dir und bei Lidl
   wandelt eine Rezept-Webseite (schema.org, z. B. Chefkoch/Mealie) in ein Gerät-Rezept
   mit Maschinenschritten um.
 
+## 5. Rezepte importieren
+Aktion `monsieur_cuisine.send_recipe` mit dem Link als `url` aufrufen; mit
+`dry_run: true` siehst du vorher nur die Vorschau.
+
+| Quelle | Voraussetzung |
+|---|---|
+| Chefkoch und andere Seiten mit schema.org-Rezept | keine |
+| Artikel mit „Zutaten" und „Zubereitung", z. B. Chefkoch-Magazin | keine |
+| Cookidoo (`cookidoo.de`) | eigenes Cookidoo-Konto und Browser-Helfer, siehe [Anleitung](../browser-helper/README.md) |
+| Seiten ohne lesbares Rezept | eine KI-Aufgabe in Home Assistant (optional) |
+
+**KI auswählen:** Einstellungen → Geräte & Dienste → Monsieur Cuisine →
+Zahnrad. Zur Wahl stehen alle KI-Aufgaben (`ai_task`), die andere Integrationen
+in deinem Home Assistant bereitstellen, z. B. OpenAI, Google Gemini oder Ollama.
+Mehrere werden der Reihe nach gefragt. Ohne Auswahl wird keine KI benutzt.
+Zutaten und Zahlen, die nicht auf der Seite stehen, werden verworfen.
+
+> ⚠️ Nimm eine KI-Aufgabe **ohne Werkzeuge** („Tool Providers" bzw. „Home Assistant
+> steuern" leer). Sie liest fremden Webseitentext; mit Werkzeugen könnte eine
+> präparierte Seite dein Zuhause steuern. Meldet das Protokoll „Unauthorized",
+> hat die gewählte Aufgabe Admin-Werkzeuge.
+
+Nur mit Bild wird ein Rezept auf „Privat" gestellt und am Gerät angezeigt. Ohne
+Bild bleibt es ein Entwurf auf monsieur-cuisine.com.
+
 ## Problemlösung
+- **Cookidoo: kein Rezept gefunden:** Die Anmeldung ist abgelaufen – im Browser
+  mit dem Helfer einmal bei cookidoo.de anmelden.
 - **„Anmeldung fehlgeschlagen":** Der `code` gilt nur kurz. Den Dialog abbrechen
   und die Anmeldung neu starten.
 - **Dialog bleibt bei „Website öffnen" stehen:** Der Browser-Helfer ist nicht
@@ -75,5 +102,6 @@ und sonst nichts. Passwort und Captcha bleiben vollständig bei dir und bei Lidl
   (Stromsparen). Beim Kochen ist er verbunden.
 
 ## Datenschutz
-- Es werden **keine Zugangsdaten** gespeichert – nur die Sitzungs-Tokens der Cloud (im HA-Eintrag).
+- Es werden **keine Passwörter** gespeichert – nur die Sitzungs-Tokens der Cloud und, falls eingerichtet,
+  der Cookidoo-Cookie (im HA-Eintrag). KI-Dienste erhalten nur den Text unklarer Rezeptseiten.
   Jeder Nutzer verwendet sein **eigenes Konto**. Das Captcha wird nie umgangen.

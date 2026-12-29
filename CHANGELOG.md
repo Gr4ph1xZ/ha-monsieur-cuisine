@@ -4,6 +4,30 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.8.0] – 2026-12-29
+### Added
+- **Settings dialog** (gear icon): choose which AI tasks read unclear recipe pages. Off by default.
+### Changed
+- Links, issue tracker and setup guide point to this fork. Requires Home Assistant 2025.1 or newer.
+### Docs
+- Browser helper: state clearly that the optional Cookidoo import reads and transfers session cookies.
+
+## [0.7.0] – 2026-12-29
+### Added
+- `send_recipe` can fall back to an `ai_task` entity; the answer is checked against the page.
+### Fixed
+- New recipes with a picture are now really set to "private" and show up on the device.
+
+## [0.6.0] – 2026-12-29
+### Added
+- Recipes from articles without recipe data and from recipes linked in Chefkoch magazine posts.
+### Fixed
+- Amounts such as "1 1/2", "ca." and heaped spoons.
+
+## [0.5.0] – 2026-12-29
+### Added
+- Cookidoo recipes via a session cookie passed on by the browser helper; recipe pictures.
+
 ## [0.4.13] – 2026-10-14
 ### Added
 - **Debug dump of the raw live frame.** With debug logging enabled, every live

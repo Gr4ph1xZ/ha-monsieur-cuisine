@@ -23,6 +23,20 @@
       "reauth_account_mismatch": "Diese Anmeldung gehört zu einem anderen Konto. Bitte mit demselben Konto anmelden, das ursprünglich eingerichtet wurde."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Monsieur Cuisine – Einstellungen",
+        "description": "Rezeptseiten werden normalerweise ohne KI gelesen. Nur wenn eine Seite kein lesbares Rezept enthält, wird ihr Text an die hier gewählten KI-Aufgaben geschickt, der Reihe nach, bis eine antwortet. Ohne Auswahl wird nie eine KI benutzt. Cookidoo-Seiten werden nie an eine KI geschickt.",
+        "data": {
+          "ai_task": "KI für unklare Rezeptseiten"
+        },
+        "data_description": {
+          "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "cloud_connection": {
@@ -95,7 +109,7 @@
         },
         "ai_task": {
           "name": "KI für unklare Seiten",
-          "description": "Wird nur benutzt, wenn die Seite kein lesbares Rezept enthält. Mehrere werden der Reihe nach versucht."
+          "description": "Wird nur benutzt, wenn die Seite kein lesbares Rezept enthält. Mehrere werden der Reihe nach versucht. Ohne Angabe gilt die Auswahl in den Einstellungen der Integration."
         }
       }
     }

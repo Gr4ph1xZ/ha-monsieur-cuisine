@@ -28,6 +28,7 @@ from .const import (
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
     ATTR_URL,
+    CONF_AI_TASK,
     CONF_COMPANION_APP_ID,
     CONF_COOKIDOO_COOKIE,
     CONF_COOKIDOO_TOKEN,
@@ -229,6 +230,16 @@ async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url:
         return None
 
 
+def _ai_entities(hass: HomeAssistant, requested: list[str] | None) -> list[str]:
+    """KI-Aufgaben aus dem Aufruf, sonst die aus den Optionen."""
+    if requested is not None:
+        return requested
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if chosen := entry.options.get(CONF_AI_TASK):
+            return list(chosen)
+    return []
+
+
 async def _publish_private(client: McClient, recipe: Recipe, created: dict, images: dict) -> dict:
     """Neues Rezept auf "Privat" stellen, damit es am Gerät erscheint.
 
@@ -328,7 +339,7 @@ def _register_services(hass: HomeAssistant) -> None:
                 **cookidoo_headers_for_url(hass, url),
             }
             recipe = await _recipe_from_url(
-                hass, session, url, headers, call.data.get(ATTR_AI_TASK) or []
+                hass, session, url, headers, _ai_entities(hass, call.data.get(ATTR_AI_TASK))
             )
         elif data := call.data.get(ATTR_RECIPE):
             recipe = from_schema_org(data)

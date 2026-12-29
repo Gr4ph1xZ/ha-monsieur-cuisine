@@ -29,7 +29,8 @@ Antworte ausschließlich mit einem JSON-Objekt, ohne Erklärung:
 {"name": "...", "servings": 4, "ingredients": ["500 g Mehl", "1 Prise Salz"], "steps": ["...", "..."]}
 Regeln:
 - Übernimm Mengen, Zeiten, Temperaturen und Stufen wörtlich. Erfinde, schätze und rechne nichts.
-- Eine Zutat pro Eintrag, Menge zuerst. Fehlt eine Menge, lass sie weg.
+- Eine Zutat pro Eintrag, immer als "Zahl Einheit Zutat" ohne Füllwörter: "800 g Kürbis", nicht "so 800 g Kürbis". Fehlt eine Menge, nur die Zutat.
+- Zahlwörter als Ziffer schreiben: aus "eine Zwiebel" wird "1 Zwiebel".
 - Ein Arbeitsschritt pro Eintrag, in der Reihenfolge der Seite.
 - Fehlt die Portionszahl, setze servings auf null.
 - Enthält der Text kein vollständiges Rezept, antworte mit {"ingredients": [], "steps": []}.

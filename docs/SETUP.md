@@ -16,7 +16,7 @@
 
 ## 1. Install via HACS (custom repository)
 1. HACS → top right **⋮** → **Custom repositories**.
-2. Repository: `https://github.com/MrVain74/ha-monsieur-cuisine`, category **Integration**, add.
+2. Repository: `https://github.com/Gr4ph1xZ/ha-monsieur-cuisine`, category **Integration**, add.
 3. In HACS, search for **"Monsieur Cuisine (inoffiziell)"** and **download** it.
 4. **Restart Home Assistant**.
 
@@ -44,7 +44,8 @@ through without a click.
 4. The helper passes the login code to Home Assistant automatically. The dialog
    **closes on its own** and the device is set up.
 
-The helper may only read redirects from `accounts.lidl.com` and nothing else.
+For the sign-in the helper only reads redirects from `accounts.lidl.com`. It passes
+on Cookidoo cookies only if you set that up yourself (see section 5).
 Your password and captcha stay entirely between you and Lidl.
 
 ## 4. What you get
@@ -63,7 +64,34 @@ Your password and captcha stay entirely between you and Lidl.
   converts a recipe web page (schema.org, e.g. Chefkoch/Mealie) into a device
   recipe with machine steps.
 
+## 5. Importing recipes
+Call the action `monsieur_cuisine.send_recipe` with the link as `url`; with
+`dry_run: true` you only get a preview first.
+
+| Source | Requirement |
+|---|---|
+| Chefkoch and other pages with a schema.org recipe | none |
+| Articles with German "Zutaten" and "Zubereitung" headings, e.g. Chefkoch magazine | none |
+| Cookidoo (`cookidoo.de`) | your own Cookidoo account and the browser helper, see its [guide (German)](../browser-helper/README.md) |
+| Pages without a readable recipe | an AI task in Home Assistant (optional) |
+
+**Choosing the AI:** Settings → Devices & services → Monsieur Cuisine → gear
+icon. You can pick any AI task (`ai_task`) other integrations provide in your
+Home Assistant, e.g. OpenAI, Google Gemini or Ollama. Several are asked in
+order. With nothing selected, no AI is used. Ingredients and numbers that are
+not on the page are discarded.
+
+> ⚠️ Use an AI task **without tools** (leave "Tool Providers" / "Control Home
+> Assistant" empty). It reads third-party website text; with tools, a crafted
+> page could control your home. "Unauthorized" in the log means the chosen task
+> has admin tools.
+
+Only recipes with a picture are set to "private" and shown on the device.
+Without one they stay a draft on monsieur-cuisine.com.
+
 ## Troubleshooting
+- **Cookidoo: no recipe found:** the session has expired – sign in to
+  cookidoo.de once in the browser with the helper.
 - **"Login failed":** The `code` is valid only briefly. Cancel the dialog and
   restart the sign-in.
 - **Dialog stays on "Open website":** The browser helper is not installed or not
@@ -73,5 +101,6 @@ Your password and captcha stay entirely between you and Lidl.
   short while (power saving). It is connected while cooking.
 
 ## Privacy
-- **No credentials** are stored – only the cloud session tokens (in the HA entry).
+- **No passwords** are stored – only the cloud session tokens and, if set up, the
+  Cookidoo cookie (in the HA entry). AI services only receive the text of unclear recipe pages.
   Each user uses their **own account**. The captcha is never bypassed.
