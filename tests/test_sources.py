@@ -60,3 +60,20 @@ def test_ingredient_without_amount_and_colonless_is_not_a_heading():
 def test_empty_ingredient_list_yields_no_groups():
     r = from_schema_org({"name": "Leer", "recipeIngredient": []})
     assert r.groups == []
+
+
+def test_cookidoo_style_nobr_tag_is_stripped_from_instruction():
+    # Cookidoo liefert Stufen-Ketten im "text"-Feld eingebettet in <nobr>,
+    # z. B. "... und <nobr>6 Sek./Stufe 4.5</nobr> zerkleinern ...".
+    data = {
+        "name": "Test",
+        "recipeInstructions": [
+            {"@type": "HowToStep",
+             "text": "Paprika und Schinken in den Mixtopf geben, <nobr>6 Sek./Stufe 4.5</nobr> zerkleinern."}
+        ],
+    }
+    r = from_schema_org(data)
+    assert r.steps
+    full_text = " ".join(s.description for s in r.steps)
+    assert "<nobr>" not in full_text and "</nobr>" not in full_text
+    assert any(s.setting and s.setting.time_s == 6 and s.setting.speed == 5 for s in r.steps)

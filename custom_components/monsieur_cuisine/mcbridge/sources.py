@@ -32,11 +32,25 @@ def _servings(v: Any) -> tuple[int, str]:
     return int(m.group(1)), unit
 
 
+_TAG = re.compile(r"<[^>]+>")
+
+
+def _strip_tags(text: str) -> str:
+    """Entfernt eingebettetes HTML aus JSON-LD-Textfeldern.
+
+    Cookidoo z. B. liefert Stufen-Ketten als "<nobr>4-6 Min./120 °C/Stufe
+    </nobr>" direkt im "text"-Feld von recipeInstructions – ohne das
+    Entfernen blieben die Tags als Fließtext im Schritt stehen.
+    """
+    return re.sub(r"\s{2,}", " ", _TAG.sub("", text)).strip()
+
+
 def _instruction_texts(v: Any) -> Iterable[str]:
     if isinstance(v, str):
         for line in re.split(r"\n+", v):
-            if line.strip():
-                yield line.strip()
+            line = _strip_tags(line)
+            if line:
+                yield line
     elif isinstance(v, list):
         for item in v:
             yield from _instruction_texts(item)
@@ -46,7 +60,7 @@ def _instruction_texts(v: Any) -> Iterable[str]:
         else:
             t = v.get("text") or v.get("name")
             if t:
-                yield str(t)
+                yield _strip_tags(str(t))
 
 
 def _image_url(v: Any) -> str:
@@ -95,7 +109,7 @@ def _ingredient_groups(lines: list[Any]) -> list[IngredientGroup]:
     groups: list[IngredientGroup] = [IngredientGroup(name="Zutaten")]
     renamed_first = False
     for raw in lines:
-        line = str(raw).strip()
+        line = _strip_tags(str(raw))
         if not line:
             continue
         m = _HEADING.match(line)
