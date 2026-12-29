@@ -40,6 +40,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .const import (
     CALLBACK_PATH,
+    CONF_ADD_SETTINGS,
     CONF_AI_TASK,
     DATA_FLOW_FINISHING,
     CONF_COMPANION_APP_ID,
@@ -293,7 +294,8 @@ class McOptionsFlow(OptionsFlow):
             # In den Optionen liegt auch der Cookidoo-Cookie. Deshalb nur das
             # eigene Feld ändern; ein leeres Feld schickt HA gar nicht mit.
             return self.async_create_entry(
-                data={**options, CONF_AI_TASK: user_input.get(CONF_AI_TASK, [])}
+                data={**options, CONF_AI_TASK: user_input.get(CONF_AI_TASK, []),
+                      CONF_ADD_SETTINGS: user_input.get(CONF_ADD_SETTINGS, False)}
             )
         return self.async_show_form(
             step_id="init",
@@ -304,5 +306,9 @@ class McOptionsFlow(OptionsFlow):
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="ai_task", multiple=True)
                 ),
+                vol.Optional(
+                    CONF_ADD_SETTINGS,
+                    description={"suggested_value": options.get(CONF_ADD_SETTINGS, False)},
+                ): selector.BooleanSelector(),
             }),
         )

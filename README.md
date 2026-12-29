@@ -113,6 +113,8 @@ title: My recipes   # optional
 
 It lists your recipes, shows ingredients and steps, and lets you edit or delete them. “Change with AI” uses the AI task from the integration settings: it shows what would change, and nothing is saved until you press *Apply*. The recipe text is sent to that AI, so pick a local model if it should stay at home, and one without tools or device control.
 
+**Recipes without machine settings** (most websites) only show text on the device. “Add machine settings” lets the AI estimate speeds, times, temperatures and weighing steps; you can also switch this on for every recipe you send in the integration settings. These are estimates – stay with the machine the first time.
+
 The same functions are available as actions: `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`. Recipes with automatic programs, several serving sizes or videos can be viewed and deleted, but not edited.
 
 ## Translator limitations

@@ -25,11 +25,13 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .card import async_ensure_card
 from .const import (
     AI_TIMEOUT,
+    ATTR_ADD_SETTINGS,
     ATTR_AI_TASK,
     ATTR_DRY_RUN,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
     ATTR_URL,
+    CONF_ADD_SETTINGS,
     CONF_AI_TASK,
     CONF_COMPANION_APP_ID,
     CONF_COOKIDOO_COOKIE,
@@ -46,12 +48,13 @@ from .const import (
 )
 from .cookidoo_fetch import cookidoo_headers_for_url
 from .cookidoo_http import ensure_cookidoo_view
-from .manage import register_manage_services
+from .manage import change_with_ai, register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
 from .mcbridge import STATUS_DRAFT, STATUS_PRIVATE, build_payload, from_html, from_schema_org
 from .mcbridge.ai_extract import build_instructions, page_text, parse_answer
+from .mcbridge.edit import has_machine_steps
 from .mcbridge.article import find_linked_recipe
 from .mcbridge.client import JwtAuth, McApiError, McClient
 from .mcbridge.models import Recipe
@@ -78,6 +81,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Optional(ATTR_RECIPE_ID): vol.Coerce(int),
         vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean,
         vol.Optional(ATTR_AI_TASK): cv.entities_domain("ai_task"),
+        vol.Optional(ATTR_ADD_SETTINGS): cv.boolean,
     }
 )
 
@@ -277,6 +281,35 @@ async def _publish_private(client: McClient, recipe: Recipe, created: dict, imag
         return created
 
 
+def _is_cookidoo(url: str) -> bool:
+    """Cookidoo-Seiten sind an die Anmeldung gebunden und gehen nie an eine KI."""
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == h or host.endswith(f".{h}") for h in COOKIDOO_HOSTS)
+
+
+async def _with_settings(hass: HomeAssistant, call: ServiceCall, recipe: Recipe) -> Recipe:
+    """Maschinenstufen per KI ergänzen, wenn gewünscht und keine vorhanden.
+
+    Klappt das nicht, wird das Rezept unverändert gesendet.
+    """
+    wanted = call.data.get(ATTR_ADD_SETTINGS)
+    if wanted is None:
+        wanted = any(e.options.get(CONF_ADD_SETTINGS) for e in hass.config_entries.async_entries(DOMAIN))
+    if not wanted or has_machine_steps(recipe) or _is_cookidoo(call.data.get(ATTR_URL) or ""):
+        return recipe
+
+    async def ask(entity_id: str, task: str, instructions: str) -> Any:
+        return await _ask_ai(hass, entity_id, task, instructions)
+
+    try:
+        new = await change_with_ai(recipe, None, _ai_entities(hass, call.data.get(ATTR_AI_TASK)), ask)
+    except (HomeAssistantError, ValueError) as err:
+        recipe.warnings.append(f"Ohne Maschinenstufen gesendet. {err}")
+        return recipe
+    new.warnings = recipe.warnings + new.warnings
+    return new
+
+
 async def _recipe_from_url(hass, session, url: str, headers: dict, ai_entities: list[str]) -> Recipe:
     """Rezeptseite laden und lesen: Rezeptdaten, Artikel, verlinktes Rezept, KI."""
     async with session.get(url, headers=headers) as resp:
@@ -298,10 +331,7 @@ async def _recipe_from_url(hass, session, url: str, headers: dict, ai_entities: 
     if recipe is not None and recipe.groups and recipe.steps:
         return recipe
 
-    # Cookidoo-Seiten sind an die Anmeldung gebunden und gehen nie an eine KI
-    host = (urlparse(url).hostname or "").lower()
-    cookidoo = any(host == h or host.endswith(f".{h}") for h in COOKIDOO_HOSTS)
-    if ok and ai_entities and not cookidoo:
+    if ok and ai_entities and not _is_cookidoo(url):
         text, image = page_text(html)
         for entity_id in ai_entities:
             try:
@@ -353,6 +383,8 @@ def _register_services(hass: HomeAssistant) -> None:
             recipe = from_schema_org(data)
         else:
             raise HomeAssistantError("Bitte 'url' oder 'recipe' angeben")
+
+        recipe = await _with_settings(hass, call, recipe)
 
         response = {
             "title": recipe.title,

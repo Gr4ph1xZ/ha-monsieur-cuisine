@@ -34,11 +34,11 @@ class McApiError(Exception):
 NS = dict(Any=object, asyncio=asyncio, urlparse=urlparse, from_html=from_html, from_schema_org=from_schema_org,
           build_instructions=build_instructions, page_text=page_text, parse_answer=parse_answer,
           find_linked_recipe=find_linked_recipe, Recipe=Recipe, HomeAssistantError=HomeAssistantError,
-          HomeAssistant=object, McClient=object, McApiError=McApiError,
+          HomeAssistant=object, ServiceCall=object, McClient=object, McApiError=McApiError,
           build_payload=build_payload, STATUS_PRIVATE=STATUS_PRIVATE, AI_TIMEOUT=5, _LOGGER=logging.getLogger("t"),
           COOKIDOO_HOSTS=("cookidoo.de", "cookidoo.com", "cookidoo.international"))
 _tree = ast.parse((COMPONENT / "__init__.py").read_text(encoding="utf-8"))
-_tree.body = [n for n in _tree.body if getattr(n, "name", "") in ("_recipe_from_url", "_recipe_from_ai", "_ask_ai", "_publish_private")]
+_tree.body = [n for n in _tree.body if getattr(n, "name", "") in ("_recipe_from_url", "_recipe_from_ai", "_ask_ai", "_is_cookidoo", "_publish_private")]
 exec(compile(_tree, "init", "exec"), NS)
 
 PLAIN = "<h1>Suppe</h1><p>500 g Kartoffeln und Salz 20 Minuten kochen.</p>"

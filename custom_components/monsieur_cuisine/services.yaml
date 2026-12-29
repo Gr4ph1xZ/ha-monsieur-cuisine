@@ -24,6 +24,9 @@ send_recipe:
         entity:
           domain: ai_task
           multiple: true
+    add_settings:
+      selector:
+        boolean:
 list_recipes:
 get_recipe:
   fields:
@@ -57,7 +60,6 @@ suggest_recipe_change:
           max: 999999999
           mode: box
     instruction:
-      required: true
       example: "für 2 Personen"
       selector:
         text:
@@ -68,6 +70,9 @@ suggest_recipe_change:
         entity:
           domain: ai_task
           multiple: true
+    add_settings:
+      selector:
+        boolean:
 delete_recipe:
   fields:
     recipe_id:

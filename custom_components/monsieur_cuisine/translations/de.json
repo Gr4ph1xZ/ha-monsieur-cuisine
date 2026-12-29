@@ -27,12 +27,14 @@
     "step": {
       "init": {
         "title": "Monsieur Cuisine – Einstellungen",
-        "description": "Rezeptseiten werden normalerweise ohne KI gelesen. Nur wenn eine Seite kein lesbares Rezept enthält, wird ihr Text an die hier gewählten KI-Aufgaben geschickt, der Reihe nach, bis eine antwortet. Ohne Auswahl wird nie eine KI benutzt. Cookidoo-Seiten werden nie an eine KI geschickt.",
+        "description": "Rezeptseiten werden normalerweise ohne KI gelesen. Enthält eine Seite kein lesbares Rezept, wird ihr Text an die hier gewählten KI-Aufgaben geschickt, der Reihe nach, bis eine antwortet. Ohne Auswahl wird nie eine KI benutzt. Cookidoo-Seiten werden nie an eine KI geschickt.",
         "data": {
-          "ai_task": "KI für unklare Rezeptseiten"
+          "ai_task": "KI für unklare Rezeptseiten",
+          "add_settings": "Fehlende Maschinenstufen ergänzen"
         },
         "data_description": {
-          "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten."
+          "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten.",
+          "add_settings": "Nennt ein Rezept keine Stufen und Zeiten, schätzt die oben gewählte KI sie beim Senden. Das Rezept wird dafür an diese KI geschickt, Cookidoo-Rezepte nie. Beim ersten Kochen bitte dabeibleiben."
         }
       }
     }
@@ -110,6 +112,10 @@
         "ai_task": {
           "name": "KI für unklare Seiten",
           "description": "Wird nur benutzt, wenn die Seite kein lesbares Rezept enthält. Mehrere werden der Reihe nach versucht. Ohne Angabe gilt die Auswahl in den Einstellungen der Integration."
+        },
+        "add_settings": {
+          "name": "Maschinenstufen ergänzen",
+          "description": "Nur wenn das Rezept keine Stufen nennt. Ohne Angabe gilt die Einstellung der Integration."
         }
       }
     },
@@ -156,6 +162,10 @@
         "ai_task": {
           "name": "KI",
           "description": "Ohne Angabe gilt die Auswahl in den Einstellungen der Integration."
+        },
+        "add_settings": {
+          "name": "Maschinenstufen ergänzen",
+          "description": "Zutaten, Mengen und Texte bleiben, die KI ergänzt nur Stufen, Zeiten, Temperaturen und Wiegeschritte. Nicht zusammen mit „Wunsch“."
         }
       }
     },

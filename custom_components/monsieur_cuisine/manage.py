@@ -11,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
+    ATTR_ADD_SETTINGS,
     ATTR_AI_TASK,
     ATTR_INSTRUCTION,
     ATTR_RECIPE,
@@ -24,8 +25,11 @@ from .const import (
 )
 from .mcbridge import build_payload, recipe_from_api
 from .mcbridge.client import McApiError
+from .mcbridge.models import Recipe
 from .mcbridge.edit import (
     MAX_WISH,
+    adapted,
+    build_adapt_instructions,
     build_change_instructions,
     changes,
     from_edit,
@@ -37,6 +41,12 @@ from .mcbridge.edit import (
 
 _LOGGER = logging.getLogger(__name__)
 _ID = {vol.Required(ATTR_RECIPE_ID): vol.Coerce(int)}
+
+
+def _wish(data: dict[str, Any]) -> str | None:
+    if not data.get(ATTR_INSTRUCTION) and not data.get(ATTR_ADD_SETTINGS):
+        raise HomeAssistantError("Bitte 'instruction' oder 'add_settings' angeben")
+    return data.get(ATTR_INSTRUCTION)
 
 
 async def _load(client: Any, recipe_id: int) -> dict[str, Any]:
@@ -65,34 +75,40 @@ async def get_recipe(client: Any, recipe_id: int) -> dict[str, Any]:
 
 async def update_recipe(client: Any, recipe_id: int, edit: dict[str, Any]) -> dict[str, Any]:
     data = await _load_editable(client, recipe_id)
+    old = recipe_from_api(data)
     try:
-        new = from_edit(edit, data)
+        new = from_edit(edit, old)
     except ValueError as err:
         raise HomeAssistantError(str(err)) from err
-    diff = changes(recipe_from_api(data), new)
+    diff = changes(old, new)
     if diff:
         # Status und Bild bleiben, sonst verschwände das Rezept vom Gerät
         await client.update_recipe(recipe_id, build_payload(new, status=data["status"], existing=data))
     return {"recipe_id": recipe_id, "title": new.title, "changes": diff, "warnings": new.warnings}
 
 
-async def suggest_change(client: Any, recipe_id: int, wish: str, entities: list[str], ask: Any) -> dict[str, Any]:
-    """Änderung per KI vorschlagen. Gespeichert wird nichts."""
+async def change_with_ai(old: Recipe, wish: str | None, entities: list[str], ask: Any) -> Recipe:
+    """KI der Reihe nach fragen. Ohne Wunsch: Maschinenstufen ergänzen."""
     if not entities:
         raise HomeAssistantError("Bitte zuerst in den Einstellungen der Integration eine KI auswählen.")
-    data = await _load_editable(client, recipe_id)
-    old = recipe_from_api(data)
-    instructions = build_change_instructions(to_edit(old), wish)
+    edit = to_edit(old)
+    instructions = build_change_instructions(edit, wish) if wish else build_adapt_instructions(edit)
     error = ""
     for entity_id in entities:
         try:
-            new = from_edit(parse_change(await ask(entity_id, "Rezept ändern", instructions)), data)
+            answer = await ask(entity_id, "Rezept ändern", instructions)
+            return from_edit(parse_change(answer), old) if wish else adapted(answer, old)
         except (ValueError, HomeAssistantError, TimeoutError) as err:
             error = str(err) or "Die KI hat nicht rechtzeitig geantwortet"
             _LOGGER.warning("MC: Änderungsvorschlag von %s unbrauchbar: %s", entity_id, error)
-            continue
-        return {"recipe_id": recipe_id, "recipe": to_edit(new), "changes": changes(old, new), "warnings": new.warnings}
     raise HomeAssistantError(f"Die KI hat keinen brauchbaren Vorschlag geliefert: {error}")
+
+
+async def suggest_change(client: Any, recipe_id: int, wish: str | None, entities: list[str], ask: Any) -> dict[str, Any]:
+    """Änderung per KI vorschlagen. Gespeichert wird nichts."""
+    old = recipe_from_api(await _load_editable(client, recipe_id))
+    new = await change_with_ai(old, wish, entities, ask)
+    return {"recipe_id": recipe_id, "recipe": to_edit(new), "changes": changes(old, new), "warnings": new.warnings}
 
 
 async def delete_recipe(client: Any, recipe_id: int) -> dict[str, Any]:
@@ -123,9 +139,10 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
     register(SERVICE_UPDATE_RECIPE, {**_ID, vol.Required(ATTR_RECIPE): dict},
              lambda c, d: update_recipe(c, d[ATTR_RECIPE_ID], d[ATTR_RECIPE]), SupportsResponse.OPTIONAL, writes=True)
     register(SERVICE_SUGGEST_CHANGE,
-             {**_ID, vol.Required(ATTR_INSTRUCTION): vol.All(cv.string, vol.Length(min=1, max=MAX_WISH)),
+             {**_ID, vol.Exclusive(ATTR_INSTRUCTION, "wunsch"): vol.All(cv.string, vol.Length(min=1, max=MAX_WISH)),
+              vol.Exclusive(ATTR_ADD_SETTINGS, "wunsch"): cv.boolean,
               vol.Optional(ATTR_AI_TASK): cv.entities_domain("ai_task")},
-             lambda c, d: suggest_change(c, d[ATTR_RECIPE_ID], d[ATTR_INSTRUCTION],
+             lambda c, d: suggest_change(c, d[ATTR_RECIPE_ID], _wish(d),
                                          ai_entities(hass, d.get(ATTR_AI_TASK)), ask), SupportsResponse.ONLY)
     register(SERVICE_DELETE_RECIPE, _ID, lambda c, d: delete_recipe(c, d[ATTR_RECIPE_ID]),
              SupportsResponse.OPTIONAL, writes=True)

@@ -31,9 +31,9 @@ def _load(path, name, ns):
 
 
 Flow = _load("config_flow.py", "McOptionsFlow", {
-    "OptionsFlow": OptionsFlow, "ConfigFlowResult": dict, "Any": Any, "CONF_AI_TASK": "ai_task",
+    "OptionsFlow": OptionsFlow, "ConfigFlowResult": dict, "Any": Any, "CONF_AI_TASK": "ai_task", "CONF_ADD_SETTINGS": "add_settings",
     "vol": types.SimpleNamespace(Schema=lambda s: s, Optional=Optional),
-    "selector": types.SimpleNamespace(EntitySelector=lambda c: c, EntitySelectorConfig=lambda **k: k),
+    "selector": types.SimpleNamespace(BooleanSelector=lambda: "bool", EntitySelector=lambda c: c, EntitySelectorConfig=lambda **k: k),
 })
 ai_entities = _load("__init__.py", "_ai_entities",
                     {"HomeAssistant": object, "DOMAIN": "monsieur_cuisine", "CONF_AI_TASK": "ai_task"})
@@ -52,7 +52,8 @@ def _hass(options):
 
 def test_form_shows_current_choice_but_no_cookie():
     form = asyncio.run(_flow({"cookidoo_cookie": "geheim", "ai_task": ["ai_task.a"]}).async_step_init())
-    [field] = form["data_schema"]
+    field, switch = form["data_schema"]
+    assert switch == "add_settings"
     assert field == "ai_task" and field.description == {"suggested_value": ["ai_task.a"]}
     assert "geheim" not in repr(form)
 
@@ -60,12 +61,12 @@ def test_form_shows_current_choice_but_no_cookie():
 def test_saving_keeps_cookie():
     flow = _flow({"cookidoo_cookie": "geheim"})
     result = asyncio.run(flow.async_step_init({"ai_task": ["ai_task.b", "ai_task.a"]}))
-    assert result["data"] == {"cookidoo_cookie": "geheim", "ai_task": ["ai_task.b", "ai_task.a"]}
+    assert result["data"] == {"cookidoo_cookie": "geheim", "ai_task": ["ai_task.b", "ai_task.a"], "add_settings": False}
 
 
 def test_clearing_turns_ai_off():
     result = asyncio.run(_flow({"cookidoo_cookie": "x", "ai_task": ["ai_task.a"]}).async_step_init({}))
-    assert result["data"] == {"cookidoo_cookie": "x", "ai_task": []}
+    assert result["data"] == {"cookidoo_cookie": "x", "ai_task": [], "add_settings": False}
 
 
 def test_call_overrides_options():

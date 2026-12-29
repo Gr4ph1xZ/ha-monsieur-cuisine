@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.10.0] – 2026-12-29
+### Added
+- **Add machine settings with AI**: for recipes that name no speeds and times, as a button on the card (with preview) and, if switched on in the settings, automatically when sending. Ingredients and amounts are never changed.
+- Reverse is limited to speed 3, as stated in the manual.
+
 ## [0.9.0] – 2026-12-29
 ### Added
 - **Recipe card** `custom:monsieur-cuisine-recipes-card`: view, edit and delete your recipes, or change them with AI after a preview.

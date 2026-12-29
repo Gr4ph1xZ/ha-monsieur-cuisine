@@ -10,7 +10,7 @@
     de: {
       title: "Meine Rezepte", search: "Suchen", reload: "Neu laden", empty: "Noch keine Rezepte vorhanden.",
       noHit: "Kein Rezept gefunden.", loading: "Lädt …", draft: "Entwurf", min: "Min.", close: "Schließen", back: "Zurück",
-      ingredients: "Zutaten", steps: "Schritte", edit: "Bearbeiten", ai: "Mit KI ändern", del: "Löschen",
+      ingredients: "Zutaten", steps: "Schritte", edit: "Bearbeiten", ai: "Mit KI ändern", addSet: "Maschinenstufen ergänzen", del: "Löschen",
       wish: "Was soll geändert werden?", wishHint: "z. B. „für 2 Personen“ oder „ohne Nüsse“",
       suggest: "Vorschlag erstellen", thinking: "Die KI arbeitet, das kann eine Minute dauern …",
       proposal: "Diese Änderungen schlägt die KI vor", noChange: "Nichts geändert.", apply: "Übernehmen",
@@ -26,7 +26,7 @@
     en: {
       title: "My recipes", search: "Search", reload: "Reload", empty: "No recipes yet.",
       noHit: "No recipe found.", loading: "Loading …", draft: "Draft", min: "min", close: "Close", back: "Back",
-      ingredients: "Ingredients", steps: "Steps", edit: "Edit", ai: "Change with AI", del: "Delete",
+      ingredients: "Ingredients", steps: "Steps", edit: "Edit", ai: "Change with AI", addSet: "Add machine settings", del: "Delete",
       wish: "What should be changed?", wishHint: "e.g. “for 2 people” or “without nuts”",
       suggest: "Create suggestion", thinking: "The AI is working, this can take a minute …",
       proposal: "The AI suggests these changes", noChange: "Nothing changed.", apply: "Apply",
@@ -226,6 +226,12 @@
       const box = h("div", { "aria-live": "polite" });
       const actions = h("div", { class: "row" },
         !full.not_editable && h("button", { class: "main", onclick: () => this._ai(full) }, t.ai),
+        !full.not_editable && !r.steps.some((s) => s.setting && s.setting.weight === undefined)
+          && h("button", { onclick: async (e) => {
+            const res = await this._work(box, [e.currentTarget], t.thinking,
+              () => this._call("suggest_recipe_change", { recipe_id: full.id, add_settings: true }));
+            if (res) this._proposal(full, res, "");
+          } }, t.addSet),
         !full.not_editable && h("button", { onclick: () => this._edit(full, r) }, t.edit),
         h("button", { onclick: () => {
           const yes = h("button", { class: "danger", onclick: async () => {

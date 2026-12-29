@@ -14,7 +14,7 @@ if str(COMPONENT) not in sys.path:
 from mcbridge import build_payload, recipe_from_api  # noqa: E402
 from mcbridge.client import McClient  # noqa: E402
 from mcbridge.edit import (  # noqa: E402
-    build_change_instructions, changes, from_edit, not_editable, parse_change, summary, to_edit,
+    adapted, build_adapt_instructions, build_change_instructions, changes, from_edit, not_editable, parse_change, summary, to_edit,
 )
 
 API = {
@@ -38,12 +38,16 @@ API = {
 }
 
 
+def BASE():
+    return recipe_from_api(API)
+
+
 def edit(**kw):
     return {**to_edit(recipe_from_api(API)), **copy.deepcopy(kw)}
 
 
 def test_unchanged_round_trip():
-    new = from_edit(edit(), API)
+    new = from_edit(edit(), BASE())
     assert changes(recipe_from_api(API), new) == [] and new.warnings == []
     p = build_payload(new, status=API["status"], existing=API)
     assert p["title"] == "Suppe & Brot"
@@ -61,7 +65,7 @@ def test_changes_are_readable_and_drop_stale_nutrients():
     e["groups"][0]["ingredients"][0]["amount"] = "15"
     e["groups"][0]["ingredients"][1] = {"name": "Pfeffer"}
     e["steps"][1]["setting"]["time_s"] = 300
-    new = from_edit(e, API)
+    new = from_edit(e, BASE())
     diff = changes(recipe_from_api(API), new)
     assert "Portionen: 4 Portionen → 2 Portionen" in diff
     assert "Zutat: 30 g Butter → 15 g Butter" in diff
@@ -72,8 +76,8 @@ def test_changes_are_readable_and_drop_stale_nutrients():
 
 def test_hot_and_fast_is_flagged_only_when_new():
     e = edit()
-    e["steps"][1]["setting"]["speed"] = 8
-    assert "herausspritzen" in from_edit(e, API).warnings[0]
+    e["steps"][1]["setting"].update(speed=8, reverse=False)
+    assert "herausspritzen" in from_edit(e, BASE()).warnings[0]
 
 
 @pytest.mark.parametrize("field,value,message", [
@@ -88,7 +92,7 @@ def test_hot_and_fast_is_flagged_only_when_new():
 ])
 def test_bad_values_are_refused(field, value, message):
     with pytest.raises(ValueError, match=message):
-        from_edit(edit(**{field: value}), API)
+        from_edit(edit(**{field: value}), BASE())
 
 
 def test_what_cannot_be_represented_is_not_editable():
@@ -138,3 +142,43 @@ def test_client_lists_all_pages_without_trash_and_trashes():
     assert [r["id"] for r in asyncio.run(client.all_own_recipes())] == [1, 2]
     asyncio.run(client.delete_recipe(5))
     assert calls[-1] == ("PATCH", "api/v3/auth/user/recipes/5", {"status": "trash"})
+
+
+def plain():
+    r = recipe_from_api(API)
+    for s in r.steps:
+        s.setting = None
+    r.steps[1].description = "20 Minuten bei 100 Grad kochen"
+    return r
+
+
+def ai_steps(**cook):
+    return {**to_edit(plain()), "servings": 99, "groups": [{"name": "x", "ingredients": [{"name": "Gift"}]}], "steps": [
+        {"title": "Butter einwiegen", "text": "", "setting": {"weight": 33}},
+        {"title": "Kochen", "text": "20 Minuten bei 100 Grad", "setting":
+            {"time_s": 1200, "temperature": 100, "speed": 1, "reverse": True, **cook}}]}
+
+
+def test_adapt_only_takes_steps():
+    new = adapted(ai_steps(), plain())
+    assert new.servings == 4 and new.groups == plain().groups and new.nutrients_per_serving
+    assert new.steps[0].setting.weight == 35 and new.steps[1].setting.time_s == 1200
+    assert "geschätzt" in new.warnings[-1]
+    assert "Monsieur Cuisine" in build_adapt_instructions(to_edit(plain()))
+
+
+@pytest.mark.parametrize("cook,message", [
+    ({"speed": 4}, "Linkslauf"), ({"speed": 6, "reverse": False}, "heißem Inhalt"), ({"time_s": 0}, "Zeit fehlt"),
+])
+def test_adapt_refuses_unsafe_settings(cook, message):
+    with pytest.raises(ValueError, match=message):
+        adapted(ai_steps(**cook), plain())
+
+
+def test_adapt_must_not_lose_details_or_do_nothing():
+    lost = ai_steps(time_s=600)
+    lost["steps"][1]["text"] = "kochen"
+    with pytest.raises(ValueError, match="fehlen: 20"):
+        adapted(lost, plain())
+    with pytest.raises(ValueError, match="keine passenden"):
+        adapted(to_edit(plain()), plain())

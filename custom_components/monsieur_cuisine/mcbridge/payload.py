@@ -80,7 +80,7 @@ def build_payload(recipe: Recipe, status: str = STATUS_DRAFT,
         groups = ss.get("ingredientGroups") or []
         if groups:
             first_group_id = groups[0].get("id")
-        system_ids = {unescape(i.get("name") or ""): i.get("systemIngredientId") for g in groups for i in g.get("ingredients") or []}
+        system_ids = {unescape(i.get("name") or "").strip(): i.get("systemIngredientId") for g in groups for i in g.get("ingredients") or []}
 
     groups_payload = []
     for gi, g in enumerate(recipe.groups or [IngredientGroup(name="Zutaten")]):
@@ -159,7 +159,7 @@ def recipe_from_api(data: dict[str, Any]) -> Recipe:
     for g in ss.get("ingredientGroups") or []:
         r.groups.append(IngredientGroup(
             name=unescape(g.get("name") or ""),
-            ingredients=[Ingredient(name=unescape(i.get("name") or ""), amount=str(i.get("amount") or ""), unit=i.get("unit") or "")
+            ingredients=[Ingredient(name=unescape(i.get("name") or "").strip(), amount=str(i.get("amount") or ""), unit=i.get("unit") or "")
                          for i in g.get("ingredients") or []],
         ))
     for s in ss.get("steps") or []:
