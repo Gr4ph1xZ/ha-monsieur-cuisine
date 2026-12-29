@@ -69,3 +69,13 @@ Zum Rezept:
 https://b.example/kuchen."""
     assert recipe_links(text) == ["https://sugarprincess.de/obstboden-rezept/", "https://b.example/kuchen"]
     assert same_dish("Obstboden Grundrezept", text) and not same_dish("Lasagne", text)
+
+
+def test_ingredient_wording_is_tolerant():
+    text = "Zutaten: 50g Streukase nach Wahl, 2 Scheiben Brot. Eine gekochte Kartoffel wird zerdrückt und mit Mehl verknetet, dann auf dem Blech gebacken."
+    got, notes = parse_answer(json.dumps({"name": "X", "ingredients": ["50 g Streukäse", "gekochte Kartoffeln", "Mehl", "Mehl", "Lachs"],
+                                          "steps": ["Kartoffeln zerdrücken.", "Backen."]}), text, missing_steps=True)
+    assert got["recipeIngredient"] == ["50 g Streukäse", "gekochte Kartoffeln", "Mehl"]
+    assert any("Lachs" in n for n in notes) and not any("keine Mengen" in n for n in notes)
+    got, notes = parse_answer(json.dumps({"name": "X", "ingredients": ["Kartoffeln", "Mehl"], "steps": ["Backen."]}), text, missing_steps=True)
+    assert any("keine Mengen" in n for n in notes)
