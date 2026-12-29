@@ -169,6 +169,14 @@ def _register_services(hass: HomeAssistant) -> None:
                 for s in recipe.steps
             ],
             "warnings": recipe.warnings,
+            # Flache Zutatenliste (Gruppen eingeebnet) fuers automatische
+            # Uebertragen in externe Einkaufslisten (z. B. Bring!) durch eine
+            # Automation, die diesen Service mit return_response aufruft.
+            "ingredients": [
+                {"name": i.name, "amount": i.amount, "unit": i.unit}
+                for g in recipe.groups
+                for i in g.ingredients
+            ],
         }
         if call.data[ATTR_DRY_RUN]:
             response["preview"] = recipe.preview()
