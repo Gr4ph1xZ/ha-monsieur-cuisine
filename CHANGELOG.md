@@ -4,6 +4,10 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.13.1] – 2026-12-29
+### Fixed
+- Video add-on: starts at once and loads its parts in the background, most important first. Slow connections no longer lose the download; until it is ready, the card says so.
+
 ## [0.13.0] – 2026-12-29
 ### Added
 - Card: **add recipes** from one field – a link, a copied recipe or just a wish. The AI writes a recipe for the machine and says so.

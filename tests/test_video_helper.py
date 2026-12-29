@@ -126,3 +126,9 @@ def test_addon_version_matches_integration():
 def test_error_names_the_right_platform():
     assert "Instagram-Sitzung" in helper.explain("login required", URL)
     assert "Instagram" not in helper.explain("Sign in to confirm you're not a bot. Use --cookies", "https://youtu.be/x")
+
+
+def test_still_loading(monkeypatch):
+    monkeypatch.setattr(helper.importlib, "import_module", lambda name: (_ for _ in ()).throw(ImportError(name)))
+    with pytest.raises(helper.HelperError, match="lädt noch"):
+        helper.extract(URL)

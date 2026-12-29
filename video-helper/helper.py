@@ -16,6 +16,7 @@ Es wird nichts dauerhaft gespeichert. Zum Ausprobieren auch als Befehl:
 from __future__ import annotations
 
 import base64
+import importlib
 import json
 import os
 import re
@@ -86,13 +87,20 @@ def explain(message: str, url: str = "") -> str:
     return "Die Plattform hat das Video nicht herausgegeben"
 
 
+def _package(name: str):
+    """Beim ersten Start lädt start.sh die Pakete noch im Hintergrund."""
+    importlib.invalidate_caches()
+    try:
+        return importlib.import_module(name)
+    except ImportError as err:
+        raise HelperError("Der Video-Dienst lädt noch seine Teile, bitte in ein paar Minuten noch einmal versuchen") from err
+
+
 def ffmpeg() -> str:
     """ffmpeg des Systems, sonst das aus dem Python-Paket."""
     if found := shutil.which("ffmpeg"):
         return found
-    import imageio_ffmpeg
-
-    return imageio_ffmpeg.get_ffmpeg_exe()
+    return _package("imageio_ffmpeg").get_ffmpeg_exe()
 
 
 def to_jpeg(data: bytes) -> str:
@@ -112,7 +120,7 @@ def _thumbnail(ydl, info: dict) -> str:
 
 
 def _download(url: str, folder: str, audio: bool, video: bool = False) -> dict:
-    import yt_dlp
+    yt_dlp = _package("yt_dlp")
 
     options = {"quiet": True, "no_warnings": True, "noplaylist": True, "noprogress": True, "socket_timeout": 20,
                "outtmpl": f"{folder}/%(id)s.%(ext)s", "format": "bv*/b" if video else "bestaudio/worst",
