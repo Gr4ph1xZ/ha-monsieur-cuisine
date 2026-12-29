@@ -71,11 +71,15 @@ def page_text(html: str) -> tuple[str, str]:
     p = _Text()
     p.feed(html)
     p.close()
-    lines = (re.sub(r"\s+", " ", line).strip() for line in "".join(p.parts).split("\n"))
+    return clean_text("".join(p.parts)), p.image
+
+
+def clean_text(text: str) -> str:
+    """Freien Text (z. B. eine Bildunterschrift) wie Seitentext behandeln."""
+    lines = (re.sub(r"\s+", " ", line).strip() for line in text.split("\n"))
     text = "\n".join(line for line in lines if line)
-    # Die Markierung darf sich nicht aus dem Seitentext heraus schließen lassen
-    text = re.sub(r"</?\s*seite\s*>", "", text, flags=re.I)
-    return text[:MAX_TEXT], p.image
+    # Die Markierung darf sich nicht aus dem Text heraus schließen lassen
+    return re.sub(r"</?\s*seite\s*>", "", text, flags=re.I)[:MAX_TEXT]
 
 
 def build_instructions(text: str) -> str:

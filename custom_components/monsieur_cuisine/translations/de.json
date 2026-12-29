@@ -30,11 +30,13 @@
         "description": "Rezeptseiten werden normalerweise ohne KI gelesen. Enthält eine Seite kein lesbares Rezept, wird ihr Text an die hier gewählten KI-Aufgaben geschickt, der Reihe nach, bis eine antwortet. Ohne Auswahl wird nie eine KI benutzt. Cookidoo-Seiten werden nie an eine KI geschickt.",
         "data": {
           "ai_task": "KI für unklare Rezeptseiten",
-          "add_settings": "Fehlende Maschinenstufen ergänzen"
+          "add_settings": "Fehlende Maschinenstufen ergänzen",
+          "video_helper": "Adresse des Video-Dienstes"
         },
         "data_description": {
           "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten.",
-          "add_settings": "Nennt ein Rezept keine Stufen und Zeiten, schätzt die oben gewählte KI sie beim Senden. Das Rezept wird dafür an diese KI geschickt, Cookidoo-Rezepte nie. Beim ersten Kochen bitte dabeibleiben."
+          "add_settings": "Nennt ein Rezept keine Stufen und Zeiten, schätzt die oben gewählte KI sie beim Senden. Das Rezept wird dafür an diese KI geschickt, Cookidoo-Rezepte nie. Beim ersten Kochen bitte dabeibleiben.",
+          "video_helper": "Nur für Links zu Instagram, TikTok oder YouTube. Beispiel: http://192.168.0.10:8787. Leer lassen, wenn du keinen betreibst (siehe Ordner video-helper im Projekt)."
         }
       }
     }
@@ -116,6 +118,10 @@
         "add_settings": {
           "name": "Maschinenstufen ergänzen",
           "description": "Nur wenn das Rezept keine Stufen nennt. Ohne Angabe gilt die Einstellung der Integration."
+        },
+        "text": {
+          "name": "Rezepttext",
+          "description": "Freier Text mit dem Rezept, z. B. eine kopierte Bildunterschrift. Wird von der gewählten KI gelesen."
         }
       }
     },

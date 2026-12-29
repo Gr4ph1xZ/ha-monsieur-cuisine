@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.11.0] – 2026-12-29
+### Added
+- `send_recipe` accepts free `text`, e.g. a copied Instagram caption (needs an AI task).
+- Optional self-hosted **video helper** (`video-helper/`) for Instagram, TikTok and YouTube links: caption first, spoken text only if needed.
+- Recipes without a picture get a neutral placeholder, so they show up on the device.
+
 ## [0.10.1] – 2026-12-29
 ### Fixed
 - Card: *Edit* did not open.

@@ -7,10 +7,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 import voluptuous as vol
+from aiohttp import ClientError
 
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -30,9 +32,11 @@ from .const import (
     ATTR_DRY_RUN,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
+    ATTR_TEXT,
     ATTR_URL,
     CONF_ADD_SETTINGS,
     CONF_AI_TASK,
+    CONF_VIDEO_HELPER,
     CONF_COMPANION_APP_ID,
     CONF_COOKIDOO_COOKIE,
     CONF_COOKIDOO_TOKEN,
@@ -42,9 +46,13 @@ from .const import (
     COOKIDOO_HOSTS,
     DATA_ACCOUNT,
     DATA_LIVE,
+    DEFAULT_IMAGE_FILE,
     DOMAIN,
     EVENT_RECIPE_SENT,
+    MAX_TEXT_INPUT,
     SERVICE_SEND_RECIPE,
+    VIDEO_HOSTS,
+    VIDEO_TIMEOUT,
 )
 from .cookidoo_fetch import cookidoo_headers_for_url
 from .cookidoo_http import ensure_cookidoo_view
@@ -53,7 +61,7 @@ from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
 from .mcbridge import STATUS_DRAFT, STATUS_PRIVATE, build_payload, from_html, from_schema_org
-from .mcbridge.ai_extract import build_instructions, page_text, parse_answer
+from .mcbridge.ai_extract import build_instructions, clean_text, page_text, parse_answer
 from .mcbridge.edit import has_machine_steps
 from .mcbridge.article import find_linked_recipe
 from .mcbridge.client import JwtAuth, McApiError, McClient
@@ -78,6 +86,7 @@ SEND_SCHEMA = vol.Schema(
     {
         vol.Exclusive(ATTR_URL, "quelle"): cv.url,
         vol.Exclusive(ATTR_RECIPE, "quelle"): dict,
+        vol.Exclusive(ATTR_TEXT, "quelle"): vol.All(cv.string, vol.Length(min=20, max=MAX_TEXT_INPUT)),
         vol.Optional(ATTR_RECIPE_ID): vol.Coerce(int),
         vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean,
         vol.Optional(ATTR_AI_TASK): cv.entities_domain("ai_task"),
@@ -238,6 +247,16 @@ async def _upload_recipe_image(hass: HomeAssistant, client: McClient, image_url:
         return None
 
 
+async def _upload_default_image(hass: HomeAssistant, client: McClient) -> dict | None:
+    """Ersatzbild hochladen, damit das Rezept trotzdem am Gerät erscheint."""
+    path = Path(__file__).parent / "www" / DEFAULT_IMAGE_FILE
+    try:
+        return await client.upload_recipe_image(await hass.async_add_executor_job(path.read_bytes), "image/jpeg")
+    except (McApiError, OSError) as err:
+        _LOGGER.warning("MC: Ersatzbild nicht übertragen: %s", err)
+        return None
+
+
 def _account(hass: HomeAssistant) -> dict[str, Any]:
     """Daten des ersten geladenen Kontos."""
     # hass.data[DOMAIN] hält neben den Eintrags-Daten (je entry_id) auch eigene
@@ -283,8 +302,48 @@ async def _publish_private(client: McClient, recipe: Recipe, created: dict, imag
 
 def _is_cookidoo(url: str) -> bool:
     """Cookidoo-Seiten sind an die Anmeldung gebunden und gehen nie an eine KI."""
+    return _host_in(url, COOKIDOO_HOSTS)
+
+
+def _host_in(url: str, hosts: tuple[str, ...]) -> bool:
     host = (urlparse(url).hostname or "").lower()
-    return any(host == h or host.endswith(f".{h}") for h in COOKIDOO_HOSTS)
+    return any(host == h or host.endswith(f".{h}") for h in hosts)
+
+
+async def _recipe_from_text(hass: HomeAssistant, text: str, image: str, ai_entities: list[str]) -> Recipe:
+    """Rezept aus freiem Text lesen, z. B. einer kopierten Bildunterschrift."""
+    if not ai_entities:
+        raise HomeAssistantError("Für Text und Videos bitte in den Einstellungen der Integration eine KI auswählen.")
+    error = ""
+    for entity_id in ai_entities:
+        try:
+            return await _recipe_from_ai(hass, entity_id, clean_text(text), image)
+        except (ValueError, HomeAssistantError, TimeoutError) as err:
+            error = str(err) or "Die KI hat nicht rechtzeitig geantwortet"
+            _LOGGER.warning("MC: Rezepttext per %s nicht lesbar: %s", entity_id, error)
+    raise HomeAssistantError(error)
+
+
+async def _recipe_from_video(hass: HomeAssistant, session: Any, url: str, ai_entities: list[str]) -> Recipe:
+    """Kurzvideo über den eigenen Video-Dienst lesen lassen."""
+    helper = next((e.options[CONF_VIDEO_HELPER] for e in hass.config_entries.async_entries(DOMAIN)
+                   if e.options.get(CONF_VIDEO_HELPER)), "")
+    hint = "Kopiere stattdessen die Bildunterschrift mit dem Rezept und füge sie als Text ein."
+    if not helper:
+        raise HomeAssistantError(f"Für Videos ist kein Video-Dienst eingerichtet. {hint}")
+    try:
+        async with asyncio.timeout(VIDEO_TIMEOUT):
+            async with session.post(f"{helper.rstrip('/')}/extract", json={"url": url}) as resp:
+                data = await resp.json(content_type=None)
+    except (ClientError, OSError, ValueError, TimeoutError) as err:
+        raise HomeAssistantError(f"Der Video-Dienst ist nicht erreichbar. {hint}") from err
+    if resp.status != 200 or not isinstance(data, dict) or not data.get("text"):
+        reason = data.get("error") if isinstance(data, dict) else ""
+        raise HomeAssistantError(f"Video nicht lesbar: {reason or 'kein Text gefunden'}. {hint}")
+    recipe = await _recipe_from_text(hass, str(data["text"]), str(data.get("image") or ""), ai_entities)
+    if data.get("spoken"):
+        recipe.warnings.append("Teile stammen aus dem gesprochenen Ton – Mengen bitte mit dem Video vergleichen.")
+    return recipe
 
 
 async def _with_settings(hass: HomeAssistant, call: ServiceCall, recipe: Recipe) -> Recipe:
@@ -376,13 +435,17 @@ def _register_services(hass: HomeAssistant) -> None:
                 "user-agent": "Mozilla/5.0 (Home Assistant)",
                 **cookidoo_headers_for_url(hass, url),
             }
-            recipe = await _recipe_from_url(
-                hass, session, url, headers, _ai_entities(hass, call.data.get(ATTR_AI_TASK))
-            )
+            entities = _ai_entities(hass, call.data.get(ATTR_AI_TASK))
+            if _host_in(url, VIDEO_HOSTS):
+                recipe = await _recipe_from_video(hass, session, url, entities)
+            else:
+                recipe = await _recipe_from_url(hass, session, url, headers, entities)
+        elif text := call.data.get(ATTR_TEXT):
+            recipe = await _recipe_from_text(hass, text, "", _ai_entities(hass, call.data.get(ATTR_AI_TASK)))
         elif data := call.data.get(ATTR_RECIPE):
             recipe = from_schema_org(data)
         else:
-            raise HomeAssistantError("Bitte 'url' oder 'recipe' angeben")
+            raise HomeAssistantError("Bitte 'url', 'text' oder 'recipe' angeben")
 
         recipe = await _with_settings(hass, call, recipe)
 
@@ -413,8 +476,10 @@ def _register_services(hass: HomeAssistant) -> None:
         # fehler), bleibt es wie bisher beim unsichtbaren Entwurf, aber das
         # Senden selbst schlägt nicht fehl.
         images = await _upload_recipe_image(hass, client, recipe.image_url) if recipe.image_url else None
-        if recipe.image_url and images is None:
+        if images is None and not call.data.get(ATTR_RECIPE_ID):
+            images = await _upload_default_image(hass, client)
             recipe.warnings.append(
+                "Kein eigenes Rezeptbild gefunden, Ersatzbild verwendet." if images else
                 "Rezeptbild konnte nicht übertragen werden – Rezept bleibt als Entwurf "
                 "(ohne Bild zeigt das Gerät es nicht in \"Meine Rezepte\" an)."
             )

@@ -8,6 +8,10 @@ send_recipe:
     recipe:
       selector:
         object:
+    text:
+      selector:
+        text:
+          multiline: true
     recipe_id:
       selector:
         number:

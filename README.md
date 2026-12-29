@@ -117,6 +117,13 @@ It lists your recipes, shows ingredients and steps, and lets you edit or delete 
 
 The same functions are available as actions: `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`. Recipes with automatic programs, several serving sizes or videos can be viewed and deleted, but not edited.
 
+## Recipes from short videos
+
+Two ways, both need an AI task chosen in the integration settings:
+
+- **Copy the caption** and send it as `text`. No access to the platform needed, and often enough.
+- **Send the link** with the optional [video helper](video-helper/README.md) running on your own server. It reads the caption and, if that contains no recipe, transcribes the speech.
+
 ## Translator limitations
 
 - Turbo is not applied yet (kept as text, with a warning).

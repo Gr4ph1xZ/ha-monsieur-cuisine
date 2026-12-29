@@ -42,6 +42,7 @@ from .const import (
     CALLBACK_PATH,
     CONF_ADD_SETTINGS,
     CONF_AI_TASK,
+    CONF_VIDEO_HELPER,
     DATA_FLOW_FINISHING,
     CONF_COMPANION_APP_ID,
     CONF_JWT,
@@ -295,7 +296,8 @@ class McOptionsFlow(OptionsFlow):
             # eigene Feld ändern; ein leeres Feld schickt HA gar nicht mit.
             return self.async_create_entry(
                 data={**options, CONF_AI_TASK: user_input.get(CONF_AI_TASK, []),
-                      CONF_ADD_SETTINGS: user_input.get(CONF_ADD_SETTINGS, False)}
+                      CONF_ADD_SETTINGS: user_input.get(CONF_ADD_SETTINGS, False),
+                      CONF_VIDEO_HELPER: (user_input.get(CONF_VIDEO_HELPER) or "").strip()}
             )
         return self.async_show_form(
             step_id="init",
@@ -310,5 +312,9 @@ class McOptionsFlow(OptionsFlow):
                     CONF_ADD_SETTINGS,
                     description={"suggested_value": options.get(CONF_ADD_SETTINGS, False)},
                 ): selector.BooleanSelector(),
+                vol.Optional(
+                    CONF_VIDEO_HELPER,
+                    description={"suggested_value": options.get(CONF_VIDEO_HELPER, "")},
+                ): selector.TextSelector(),
             }),
         )

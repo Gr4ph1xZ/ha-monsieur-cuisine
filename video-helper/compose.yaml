@@ -1,0 +1,11 @@
+services:
+  video-helper:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/data:ro
