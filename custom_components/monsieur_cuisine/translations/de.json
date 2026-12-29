@@ -32,6 +32,7 @@
           "ai_task": "KI für unklare Rezeptseiten",
           "two_versions": "Rezepte in zwei Versionen speichern",
           "video_helper": "Adresse des Video-Dienstes",
+          "keep_video": "Videos aufheben",
           "stt_entity": "Spracherkennung",
           "vision_ai": "KI mit Bilderkennung",
           "shopping_list": "Einkaufsliste"
@@ -40,6 +41,7 @@
           "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten.",
           "two_versions": "Jedes neue Rezept gibt es dann für die Küchenmaschine (mit Waage, Zeiten und Stufen) und klassisch von Hand. Die fehlende Version schreibt die oben gewählte KI, Cookidoo-Rezepte werden ihr nie geschickt. Beim ersten Kochen bitte dabeibleiben.",
           "video_helper": "Nur für Links zu Instagram, TikTok oder YouTube. Das passende Add-on liegt im selben GitHub-Projekt. Beispiel: http://hostname-des-add-ons:8787. Leer lassen, wenn du keinen Video-Dienst nutzt.",
+          "keep_video": "Speichert das Video zum Rezept in Home Assistant, damit du es später noch ansehen kannst (je bis 150 MB, unter /config/monsieur_cuisine/pictures, auch in Backups). Nur für den eigenen Gebrauch.",
           "stt_entity": "Für die Spracheingabe in der Karte und für Videos, in denen das Rezept gesprochen wird. Der Ton geht dann an diesen Dienst.",
           "vision_ai": "Nur für Videos, in denen das Rezept nur eingeblendet oder gezeigt wird. Einzelbilder des Videos gehen dann an diese KI. Ohne Auswahl wird die KI oben benutzt, falls sie Bilder versteht.",
           "shopping_list": "Hierhin kommen Zutaten, wenn du es beim Hinzufügen ankreuzt oder in einem Rezept antippst."
