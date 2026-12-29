@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components"
 from mcbridge.edit import adapted, add_missing_scales, has_machine_steps, made_classic, scales_only, uses  # noqa: E402
 from mcbridge.models import MAX_DESCRIPTION, MAX_TITLE, Ingredient, IngredientGroup, MachineSetting, Recipe, Step  # noqa: E402
 from mcbridge.payload import build_payload  # noqa: E402
-from mcbridge.pictures import build_pick, landscape, parse_pick, sheets, small  # noqa: E402
+from mcbridge.pictures import build_best, build_pick, crops, landscape, parse_best, parse_pick, sheets, small  # noqa: E402
 from mcbridge.shopping import is_pantry, learn, suggestions  # noqa: E402
 from mcbridge.translator import make_title, translate_step  # noqa: E402
 
@@ -48,7 +48,17 @@ def test_whisk_never_chops():
         adapted(bad, lasagne())
 
 
+def test_hot_content_is_never_mixed_fast():
+    grate = {"title": "Käse reiben", "text": "Streukäse reiben. Bei 180 °C 25 Minuten backen.", "setting": {"time_s": 15, "temperature": 0, "speed": 8, "reverse": False}}
+    with pytest.raises(ValueError, match="noch heiß"):
+        adapted({"steps": [*GOOD["steps"], grate]}, lasagne())
+    adapted({"steps": [*GOOD["steps"], {"title": "Umfüllen", "text": "Alles in eine Form umfüllen.", "setting": None}, grate]}, lasagne())
+    adapted({"steps": [*GOOD["steps"], {**grate, "title": "Soße pürieren"}]}, lasagne())
+
+
 def test_ingredients_per_step():
+    r = lasagne()
+    assert uses(r, ["Alles vermengen."]) == [[f"{i.amount} {i.unit} {i.name}".replace("  ", " ") for i in r.groups[0].ingredients]]
     r = lasagne()
     assert uses(r, [s.description for s in r.steps]) == [["1 Zwiebel(n)", "1 EL Olivenöl"], ["250 g rote Linsen", "500 g passierte Tomaten"], ["52 g Streukäse"]]
 
@@ -140,9 +150,17 @@ def test_pictures():
 
 def test_pick_is_checked():
     assert "Lasagne" in build_pick("Lasagne", ["a"])
-    assert parse_pick('{"cover": {"image": 3, "x": 40, "y": 60}, "steps": [1, 1, 99]}', 10, 3) == ((3, 40, 60), [1, 0, 0])
-    assert parse_pick({"cover": {"image": 0}, "steps": [1]}, 10, 3) == (None, [0, 0, 0])
-    assert parse_pick({"cover": "x"}, 10, 1) == (None, [0])
+    assert parse_pick('{"covers": [3, 3, 5, 99], "steps": [1, 1, 99]}', 10, 3) == ([3, 5], [1, 0, 0])
+    assert parse_pick({"covers": [], "steps": [1]}, 10, 3) == ([], [0, 0, 0])
+    assert parse_pick({"covers": "x"}, 10, 1) == ([], [0])
+    assert "Lasagne" in build_best("Lasagne") and parse_best({"best": 2}, 3) == 2
+    with pytest.raises(ValueError):
+        parse_best({"best": 4}, 3)
+    split = PIL.new("RGB", (720, 1280), "red")
+    split.paste("blue", (0, 640, 720, 1280))
+    out = io.BytesIO()
+    split.save(out, "JPEG")
+    assert [size(c) for c in crops(out.getvalue())] == [(720, 540)] * 3 and len(crops(picture((1280, 720)))) == 1
 
 
 @pytest.mark.parametrize("name,unit,pantry", [
