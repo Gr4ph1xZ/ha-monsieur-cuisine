@@ -124,3 +124,27 @@ def test_title_from_first_sentence():
 def test_machine_title_before_dash():
     steps = translate_step("250 g Erythrit in den Mixtopf geben und 10 Sek./Stufe 10 fein pulverisieren – so löst er sich.", [])
     assert steps[0].title == "Fein pulverisieren"
+
+
+def test_cookidoo_reverse_symbol_keeps_time_and_temperature():
+    for sym in ("\ue003", "\ue004"):
+        w = []
+        steps = translate_step(f"Gemüse zugeben und 2 Min./100°C/{sym}/Stufe 2 unterrühren.", w)
+        st = [s.setting for s in steps if s.setting]
+        assert len(st) == 1
+        assert (st[0].time_s, st[0].temperature, st[0].speed, st[0].clockwise) == (120, 100, 2, False)
+
+
+def test_cookidoo_soft_stir_symbol():
+    steps = translate_step("5 Min./90°C/\ue003/\ue002 rühren.", [])
+    st = [s.setting for s in steps if s.setting][0]
+    assert (st.time_s, st.temperature, st.speed, st.clockwise) == (300, 90, 1, False)
+
+
+def test_speed_range_uses_start_and_warns():
+    w = []
+    steps = translate_step("Sahne zugeben und 30 Sek./Stufe 5-9 schrittweise ansteigend pürieren.", w)
+    st = [s for s in steps if s.setting]
+    assert (st[0].setting.time_s, st[0].setting.speed) == (30, 5)
+    assert "-9" not in st[0].description and "ansteigend" not in st[0].description
+    assert any("Anfangsstufe" in x for x in w)

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Monsieur Cuisine – HA Login-Helfer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Übergibt nach dem Lidl-Login den Anmelde-Code automatisch an dein Home Assistant. Kann optional auch den Cookidoo-Sitzungs-Cookie übermitteln, damit Cookidoo-Rezepte importiert werden können.",
   "permissions": ["webRequest", "cookies", "storage", "webNavigation"],
   "host_permissions": ["https://accounts.lidl.com/*", "https://cookidoo.de/*"],

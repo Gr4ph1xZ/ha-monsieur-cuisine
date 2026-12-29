@@ -26,7 +26,7 @@ from .models import (
 _TIME = r"\d+(?:[.,]\d+)?\s*(?:Min(?:uten?)?\.?|Sek(?:unden?)?\.?|Std\.?)(?:\s*\d+\s*Sek(?:unden?)?\.?)?"
 _TEMP = r"\d{2,3}\s*°\s*C?|Varoma"
 _DIR = r"Linkslauf|↺|Rechtslauf"
-_SPEED = r"(?:Sanft)?[Rr]ührstufe|Stufe\s*\d{1,2}(?:[.,]5)?|Turbo|Knetstufe|Knetprogramm|Teigstufe"
+_SPEED = r"(?:Sanft)?[Rr]ührstufe|Stufe\s*\d{1,2}(?:[.,]5)?(?:\s*[-–]\s*\d{1,2}(?:[.,]5)?)?(?:\s+schrittweise\s+ansteigend)?|Turbo|Knetstufe|Knetprogramm|Teigstufe"
 _TOKEN = rf"(?:{_TIME}|{_TEMP}|{_DIR}|{_SPEED})"
 # Kette: mindestens ein Stufen-Token, verbunden mit "/"
 _CHAIN = re.compile(rf"{_TOKEN}(?:\s*/\s*{_TOKEN})*", re.IGNORECASE)
@@ -72,6 +72,8 @@ def parse_setting(chain: str, warnings: list[str] | None = None) -> MachineSetti
         elif low.startswith("stufe"):
             raw = re.search(r"\d{1,2}(?:[.,]5)?", t).group().replace(",", ".")
             val = float(raw)
+            if re.search(r"\d\s*[-–]\s*\d", t):
+                warnings.append(f"„{chain}“: nur die Anfangsstufe {raw} übernommen – am Gerät von Hand schrittweise erhöhen.")
             if val != int(val):
                 warnings.append(f"„{chain}“: Stufe {raw} auf {int(val) + 1} aufgerundet.")
                 val = int(val) + 1
@@ -172,8 +174,20 @@ def _chunks(text: str, limit: int = MAX_DESCRIPTION) -> list[str]:
 
 # --- Schritte --------------------------------------------------------------
 
+def _replace_symbols(text: str) -> str:
+    """Ersetzt Cookidoos Symbol-Zeichen (privater Unicode-Bereich) durch Text.
+
+    In Ketten wie "2 Min./100°C/<Symbol>/Stufe 2" steht vor einer weiteren
+    Angabe das Linkslauf-Symbol. Bliebe es stehen, risse die Kette dort ab und
+    Zeit und Temperatur gingen verloren. U+E002 ist die Sanftrührstufe.
+    """
+    text = re.sub(r"/\s*[\ue000-\uf8ff]\s*(?=/)", "/Linkslauf", text)
+    return text.replace("\ue002", "Rührstufe")
+
+
 def translate_step(text: str, warnings: list[str]) -> list[Step]:
     """Zerlegt einen Rezeptschritt in Text- und Maschinenschritte."""
+    text = _replace_symbols(text)
     steps: list[Step] = []
     pending: list[str] = []
 

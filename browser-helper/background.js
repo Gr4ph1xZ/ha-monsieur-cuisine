@@ -95,10 +95,9 @@ const COOKIDOO_COOKIE_DOMAIN = "cookidoo";
 let lastSentCookidooCookieKey = null;
 
 function cookieChangeKey(cookies) {
-  // Billiger Änderungs-Erkenner: Länge + Anfang reicht, um unnötige
-  // Übermittlungen bei jedem Seitenaufruf zu vermeiden.
-  const joined = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
-  return joined.length + ":" + joined.slice(0, 64);
+  // Vollständiger Vergleich: Ein erneuerter Sitzungs-Cookie ist oft gleich
+  // lang, eine Prüfung nur auf Länge und Anfang würde ihn übersehen.
+  return cookies.map((c) => `${c.domain}|${c.path}|${c.name}=${c.value}`).join("; ");
 }
 
 async function sendCookidooCookies() {
@@ -146,4 +145,4 @@ chrome.cookies.onChanged.addListener((info) => {
   }
 });
 
-console.log("[MC] Login-Helfer bereit (v0.3.0, inkl. Cookidoo)");
+console.log("[MC] Login-Helfer bereit (v0.3.1, inkl. Cookidoo)");
