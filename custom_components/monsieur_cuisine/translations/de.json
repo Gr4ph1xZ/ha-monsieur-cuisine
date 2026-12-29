@@ -30,7 +30,7 @@
         "description": "Rezeptseiten werden normalerweise ohne KI gelesen. Enthält eine Seite kein lesbares Rezept, wird ihr Text an die hier gewählten KI-Aufgaben geschickt, der Reihe nach, bis eine antwortet. Ohne Auswahl wird nie eine KI benutzt. Cookidoo-Seiten werden nie an eine KI geschickt.",
         "data": {
           "ai_task": "KI für unklare Rezeptseiten",
-          "add_settings": "Fehlende Maschinenstufen ergänzen",
+          "two_versions": "Rezepte in zwei Versionen speichern",
           "video_helper": "Adresse des Video-Dienstes",
           "stt_entity": "Spracherkennung",
           "vision_ai": "KI mit Bilderkennung",
@@ -38,7 +38,7 @@
         },
         "data_description": {
           "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten.",
-          "add_settings": "Nennt ein Rezept keine Stufen und Zeiten, schätzt die oben gewählte KI sie beim Senden. Das Rezept wird dafür an diese KI geschickt, Cookidoo-Rezepte nie. Beim ersten Kochen bitte dabeibleiben.",
+          "two_versions": "Jedes neue Rezept gibt es dann für die Küchenmaschine (mit Waage, Zeiten und Stufen) und klassisch von Hand. Die fehlende Version schreibt die oben gewählte KI, Cookidoo-Rezepte werden ihr nie geschickt. Beim ersten Kochen bitte dabeibleiben.",
           "video_helper": "Nur für Links zu Instagram, TikTok oder YouTube. Das passende Add-on liegt im selben GitHub-Projekt. Beispiel: http://hostname-des-add-ons:8787. Leer lassen, wenn du keinen Video-Dienst nutzt.",
           "stt_entity": "Für die Spracheingabe in der Karte und für Videos, in denen das Rezept gesprochen wird. Der Ton geht dann an diesen Dienst.",
           "vision_ai": "Nur für Videos, in denen das Rezept nur eingeblendet oder gezeigt wird. Einzelbilder des Videos gehen dann an diese KI. Ohne Auswahl wird die KI oben benutzt, falls sie Bilder versteht.",
@@ -122,8 +122,8 @@
           "description": "Wird nur benutzt, wenn die Seite kein lesbares Rezept enthält. Mehrere werden der Reihe nach versucht. Ohne Angabe gilt die Auswahl in den Einstellungen der Integration."
         },
         "add_settings": {
-          "name": "Maschinenstufen ergänzen",
-          "description": "Nur wenn das Rezept keine Stufen nennt. Ohne Angabe gilt die Einstellung der Integration."
+          "name": "Zwei Versionen erstellen",
+          "description": "Version für die Küchenmaschine und klassische Version. Ohne Angabe gilt die Einstellung der Integration."
         },
         "text": {
           "name": "Rezepttext",
@@ -205,11 +205,47 @@
     },
     "add_to_shopping_list": {
       "name": "Rezept auf die Einkaufsliste",
-      "description": "Setzt die Zutaten eines eigenen Rezepts auf die in den Einstellungen gewählte Einkaufsliste. Vorhandene Artikel werden ergänzt, dieselbe Angabe kommt nie doppelt darauf.",
+      "description": "Setzt Zutaten eines eigenen Rezepts auf die in den Einstellungen gewählte Einkaufsliste. Ohne Auswahl bleiben Vorräte wie Öl, Salz und Gewürze weg. Vorhandene Artikel werden ergänzt, dieselbe Angabe kommt nie doppelt darauf.",
       "fields": {
         "recipe_id": {
           "name": "Rezept",
           "description": "ID des eigenen Rezepts."
+        },
+        "selected": {
+          "name": "Auswahl",
+          "description": "Nummern der gewünschten Zutaten ab 0, siehe Vorschau."
+        },
+        "dry_run": {
+          "name": "Nur Vorschau",
+          "description": "Nichts eintragen, nur die Zutaten mit Vorauswahl zurückgeben."
+        }
+      }
+    },
+    "create_versions": {
+      "name": "Fehlende Version erstellen",
+      "description": "Gibt einem eigenen Rezept die zweite Version: für die Küchenmaschine mit Waage und Stufen oder klassisch von Hand. Der bisherige Text bleibt als klassische Version erhalten.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept",
+          "description": "ID des eigenen Rezepts."
+        },
+        "ai_task": {
+          "name": "KI",
+          "description": "Ohne Angabe gilt die Auswahl in den Einstellungen der Integration."
+        }
+      }
+    },
+    "refresh_pictures": {
+      "name": "Bilder aus dem Video wählen",
+      "description": "Wählt aus dem Video zum Rezept ein neues Rezeptbild und, wenn passend, Schrittbilder.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept",
+          "description": "ID des eigenen Rezepts."
+        },
+        "url": {
+          "name": "Link zum Video",
+          "description": "Nur nötig, wenn das Rezept nicht aus einem Video stammt."
         }
       }
     }
