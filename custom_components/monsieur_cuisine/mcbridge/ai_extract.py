@@ -34,6 +34,7 @@ Regeln:
 - Übernimm Mengen, Zeiten, Temperaturen und Stufen wörtlich. Erfinde, schätze und rechne nichts.
 - Eine Zutat pro Eintrag, immer als "Zahl Einheit Zutat" ohne Füllwörter: "800 g Kürbis", nicht "so 800 g Kürbis". Fehlt eine Menge, nur die Zutat.
 - Zahlwörter als Ziffer schreiben: aus "eine Zwiebel" wird "1 Zwiebel".
+- Alle Zutaten aus dem Text auflisten, auch die Hauptzutat und solche, die nur bei der Zubereitung genannt werden. Jede Zutat nur einmal.
 - Ein Arbeitsschritt pro Eintrag, in der Reihenfolge der Seite.
 - Fehlt die Portionszahl, setze servings auf null.
 - Ist der Text nicht auf Deutsch: Übersetze name, ingredients und steps ins Deutsche. Alle Zahlen bleiben genau gleich, nichts umrechnen. Einheiten nur übersetzen (cup = Tasse, tbsp = EL, tsp = TL, clove = Zehe). Ergänze dann das Feld "originals": zu jeder Zutat die unveränderte Originalstelle, gleich viele und in gleicher Reihenfolge wie ingredients.
@@ -194,8 +195,20 @@ def _celsius(text: str) -> str:
 
 def _known(line: str, words: str, numbers: set[str]) -> bool:
     """Steht die Zutat (ein Wort daraus und alle Zahlen) wirklich auf der Seite?"""
-    names = [w for w in re.findall(r"[^\W\d_]{3,}", line.lower())]
-    return any(w in words for w in sorted(names, key=len, reverse=True)[:1]) and _numbers(line) <= numbers
+    names = re.findall(r"[^\W\d_]{3,}", line.lower())
+    return bool(names) and _mentioned(max(names, key=len), words) and _numbers(line) <= numbers
+
+
+_PLAIN = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "s"})
+
+
+def _mentioned(word: str, words: str) -> bool:
+    """Wort auf der Seite, auch in Einzahl/Mehrzahl oder mit fehlenden Umlautpunkten (Streukase)."""
+    if word in words:
+        return True
+    plain = word.translate(_PLAIN)
+    stem = re.sub(r"(en|er|es|n|e|s)$", "", plain)
+    return (stem if len(stem) >= 4 else plain) in words.translate(_PLAIN)
 
 
 def parse_answer(answer: Any, text: str, image: str = "", missing_steps: bool = False) -> tuple[dict[str, Any], list[str]]:
@@ -207,6 +220,9 @@ def parse_answer(answer: Any, text: str, image: str = "", missing_steps: bool = 
         raise ValueError("Auch die KI hat auf der Seite kein vollständiges Rezept gefunden")
 
     words, numbers = text.lower(), _page_numbers(text)
+    if len(originals) != len(ingredients):
+        # In Videos taucht dieselbe Zutat gern mehrfach auf
+        ingredients = list(dict.fromkeys(ingredients))
     if len(originals) == len(ingredients) and not is_german(text):
         # Übersetzt: Die Originalstelle muss auf der Seite stehen und dieselben Zahlen haben
         kept = [x for x, o in zip(ingredients, originals, strict=True)
@@ -225,6 +241,8 @@ def parse_answer(answer: Any, text: str, image: str = "", missing_steps: bool = 
         warnings = ["In der Quelle steht keine vollständige Zubereitung – die Zubereitung hat eine KI geschrieben. Bitte vor dem Kochen prüfen."]
     if dropped := [x for x in ingredients if x not in kept]:
         warnings.append("Nicht auf der Seite gefunden und weggelassen: " + ", ".join(dropped))
+    if not any(_numbers(x) for x in kept):
+        warnings.append("In der Quelle stehen keine Mengen. Im Rezept kannst du sie über „KI“ schätzen lassen, zum Beispiel mit „Mengen für 2 Personen ergänzen“.")
     result: dict[str, Any] = {
         "name": str(data.get("name") or "Rezept"),
         "image": image,
