@@ -180,8 +180,9 @@ def test_adapt_must_not_lose_details_or_do_nothing():
     lost["steps"][1]["text"] = "kochen"
     with pytest.raises(ValueError, match="fehlen: 20"):
         adapted(lost, plain())
-    with pytest.raises(ValueError, match="keine passenden"):
-        adapted(to_edit(plain()), plain())
+    nothing = to_edit(plain())
+    new = adapted(nothing, plain())  # Backofen-Rezept: wenigstens die Waage
+    assert [s.setting.mode for s in new.steps if s.setting] and new.steps[0].setting.mode == "scale"
 
 
 def test_target_weight_is_shown_and_never_stale():
