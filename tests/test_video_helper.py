@@ -105,6 +105,22 @@ def test_http(monkeypatch):
     assert post(json.dumps({"url": "https://evil.example"}).encode())[0] == 422
     assert post(b"[]")[0] == 400
     assert post(json.dumps({"url": URL}).encode(), "text/plain")[0] == 404
+
+    def load(url, folder, audio, video=False, watch=False):
+        assert watch
+        (Path(folder) / "v.mp4").write_bytes(b"film" * 1000)
+        return {}
+
+    monkeypatch.setattr(helper, "_download", load)
+    ask = urllib.request.Request(f"http://127.0.0.1:{server.server_port}/video", data=json.dumps({"url": URL}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(ask) as r:
+        assert r.headers["Content-Type"] == "video/mp4" and r.read() == b"film" * 1000
+    monkeypatch.setattr(helper, "MAX_VIDEO_MB", 0)
+    with pytest.raises(urllib.error.HTTPError) as err:
+        opener.open(ask)
+    assert err.value.code == 422 and "größer" in json.load(err.value)["error"]
     server.shutdown()
 
 

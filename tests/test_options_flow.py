@@ -31,7 +31,7 @@ def _load(path, name, ns):
 
 
 Flow = _load("config_flow.py", "McOptionsFlow", {
-    "OptionsFlow": OptionsFlow, "ConfigFlowResult": dict, "Any": Any, "CONF_AI_TASK": "ai_task", "CONF_TWO_VERSIONS": "two_versions", "CONF_VIDEO_HELPER": "video_helper", "CONF_STT": "stt_entity", "CONF_VISION": "vision_ai", "CONF_SHOPPING": "shopping_list",
+    "OptionsFlow": OptionsFlow, "ConfigFlowResult": dict, "Any": Any, "CONF_AI_TASK": "ai_task", "CONF_TWO_VERSIONS": "two_versions", "CONF_VIDEO_HELPER": "video_helper", "CONF_KEEP_VIDEO": "keep_video", "CONF_STT": "stt_entity", "CONF_VISION": "vision_ai", "CONF_SHOPPING": "shopping_list",
     "vol": types.SimpleNamespace(Schema=lambda s: s, Optional=Optional),
     "selector": types.SimpleNamespace(BooleanSelector=lambda: "bool", TextSelector=lambda: "text", EntitySelector=lambda c: c, EntitySelectorConfig=lambda **k: k),
 })
@@ -53,7 +53,7 @@ def _hass(options):
 def test_form_shows_current_choice_but_no_cookie():
     form = asyncio.run(_flow({"cookidoo_cookie": "geheim", "ai_task": ["ai_task.a"]}).async_step_init())
     field, *others = form["data_schema"]
-    assert others == ["two_versions", "video_helper", "stt_entity", "vision_ai", "shopping_list"]
+    assert others == ["two_versions", "video_helper", "keep_video", "stt_entity", "vision_ai", "shopping_list"]
     assert field == "ai_task" and field.description == {"suggested_value": ["ai_task.a"]}
     assert "geheim" not in repr(form)
 
@@ -61,12 +61,12 @@ def test_form_shows_current_choice_but_no_cookie():
 def test_saving_keeps_cookie():
     flow = _flow({"cookidoo_cookie": "geheim"})
     result = asyncio.run(flow.async_step_init({"ai_task": ["ai_task.b", "ai_task.a"]}))
-    assert result["data"] == {"cookidoo_cookie": "geheim", "ai_task": ["ai_task.b", "ai_task.a"], "two_versions": False, "video_helper": "", "stt_entity": "", "vision_ai": "", "shopping_list": ""}
+    assert result["data"] == {"cookidoo_cookie": "geheim", "ai_task": ["ai_task.b", "ai_task.a"], "two_versions": False, "keep_video": False, "video_helper": "", "stt_entity": "", "vision_ai": "", "shopping_list": ""}
 
 
 def test_clearing_turns_ai_off():
     result = asyncio.run(_flow({"cookidoo_cookie": "x", "ai_task": ["ai_task.a"]}).async_step_init({}))
-    assert result["data"] == {"cookidoo_cookie": "x", "ai_task": [], "two_versions": False, "video_helper": "", "stt_entity": "", "vision_ai": "", "shopping_list": ""}
+    assert result["data"] == {"cookidoo_cookie": "x", "ai_task": [], "two_versions": False, "keep_video": False, "video_helper": "", "stt_entity": "", "vision_ai": "", "shopping_list": ""}
 
 
 def test_call_overrides_options():

@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"))
 
-from mcbridge.edit import adapted, add_missing_scales, has_machine_steps, made_classic, scales_only  # noqa: E402
+from mcbridge.edit import adapted, add_missing_scales, has_machine_steps, made_classic, scales_only, uses  # noqa: E402
 from mcbridge.models import MAX_DESCRIPTION, MAX_TITLE, Ingredient, IngredientGroup, MachineSetting, Recipe, Step  # noqa: E402
 from mcbridge.payload import build_payload  # noqa: E402
 from mcbridge.pictures import build_pick, landscape, parse_pick, sheets, small  # noqa: E402
@@ -46,6 +46,11 @@ def test_whisk_never_chops():
     bad = {"steps": [{**GOOD["steps"][0], "text": "Die Zwiebel mit dem Rühraufsatz zerkleinern."}, *GOOD["steps"][1:]]}
     with pytest.raises(ValueError, match="Rühraufsatz"):
         adapted(bad, lasagne())
+
+
+def test_ingredients_per_step():
+    r = lasagne()
+    assert uses(r, [s.description for s in r.steps]) == [["1 Zwiebel(n)", "1 EL Olivenöl"], ["250 g rote Linsen", "500 g passierte Tomaten"], ["52 g Streukäse"]]
 
 
 def test_scale_only_without_ai():
