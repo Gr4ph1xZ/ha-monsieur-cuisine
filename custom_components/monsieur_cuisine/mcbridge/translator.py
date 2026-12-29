@@ -263,7 +263,23 @@ _COUNT_UNITS = {
 
 _AMOUNT = r"\d+(?:[.,]\d+)?(?:\s*-\s*\d+(?:[.,]\d+)?)?|\d+/\d+|½|¼|¾"
 _LINE = re.compile(rf"^\s*(?P<amount>{_AMOUNT})?\s*(?P<unit>[A-Za-zÄÖÜäöüß.]+)?\s+(?P<name>.+?)\s*$")
-_FRACTIONS = {"½": "0,5", "¼": "0,25", "¾": "0,75"}
+_FRACTIONS = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125}
+_MIXED = re.compile(r"^(\d+)?\s*([½¼¾⅓⅔⅛])")
+_MIXED_SLASH = re.compile(r"^(\d+)\s+(\d)/(\d)\b")
+_HEAPED = re.compile(rf"^(?P<amount>{_AMOUNT})\s*(?P<how>geh|gestr)(?:\.|äuft\w*|ichen\w*)\s*(?P<rest>\S+\s+.+)$", re.IGNORECASE)
+
+
+def _normalize_amount(line: str) -> str:
+    """Vereinheitlicht "1½ TL", "1 1/2 TL", "ca. 200 g", "2–3 Zehen"."""
+    line = re.sub(r"^(?:ca\.|circa|etwa|ungefähr)\s*(?=[\d½¼¾⅓⅔⅛])", "", line.strip(), flags=re.IGNORECASE)
+    line = re.sub(r"^(\d+(?:[.,]\d+)?)\s*[–—]\s*(?=\d)", r"\1-", line)
+    if m := _MIXED.match(line):
+        value = int(m.group(1) or 0) + _FRACTIONS[m.group(2)]
+        line = f"{value:.2f}".rstrip("0").rstrip(".").replace(".", ",") + line[m.end():]
+    elif (m := _MIXED_SLASH.match(line)) and m.group(3) != "0":
+        value = int(m.group(1)) + int(m.group(2)) / int(m.group(3))
+        line = f"{value:.2f}".rstrip("0").rstrip(".").replace(".", ",") + line[m.end():]
+    return line
 
 
 def map_ingredient(name: str, amount: float | str | None, unit: str | None) -> Ingredient:
@@ -293,9 +309,10 @@ def map_ingredient(name: str, amount: float | str | None, unit: str | None) -> I
 
 def parse_ingredient_line(line: str) -> Ingredient:
     """ "100 g Mandeln, gemahlen" → Ingredient(name, amount, unit)."""
-    line = line.strip()
-    for k, v in _FRACTIONS.items():
-        line = line.replace(k, v)
+    line = _normalize_amount(line)
+    if m := _HEAPED.match(line):
+        how = "gehäuft" if m.group("how").lower() == "geh" else "gestrichen"
+        line = f"{m.group('amount')} {m.group('rest')} ({how})"
     m = _LINE.match(line)
     if not m or not m.group("amount"):
         return Ingredient(name=line)

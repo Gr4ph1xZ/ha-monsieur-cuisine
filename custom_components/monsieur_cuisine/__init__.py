@@ -42,6 +42,7 @@ from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
 from .mcbridge import STATUS_DRAFT, STATUS_PRIVATE, build_payload, from_html, from_schema_org
+from .mcbridge.article import find_linked_recipe
 from .mcbridge.client import JwtAuth, McApiError, McClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -250,7 +251,16 @@ def _register_services(hass: HomeAssistant) -> None:
             try:
                 recipe = from_html(html)
             except ValueError as err:
-                raise HomeAssistantError(str(err)) from err
+                # Video-Beiträge verlinken nur auf das eigentliche Rezept
+                linked = find_linked_recipe(html, url)
+                if linked is None:
+                    raise HomeAssistantError(str(err)) from err
+                async with session.get(linked, headers=headers) as resp:
+                    html = await resp.text()
+                try:
+                    recipe = from_html(html)
+                except ValueError as err2:
+                    raise HomeAssistantError(str(err2)) from err2
         elif data := call.data.get(ATTR_RECIPE):
             recipe = from_schema_org(data)
         else:

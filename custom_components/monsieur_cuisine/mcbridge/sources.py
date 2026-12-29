@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any, Iterable
 
+from .article import find_article_recipe
 from .models import MAX_RECIPE_DESCRIPTION, Ingredient, IngredientGroup, Recipe
 from .translator import map_ingredient, parse_ingredient_line, translate_step
 
@@ -167,9 +168,14 @@ def find_schema_recipe(html: str) -> dict[str, Any] | None:
 
 def from_html(html: str) -> Recipe:
     data = find_schema_recipe(html)
+    if data is not None:
+        return from_schema_org(data)
+    data = find_article_recipe(html)
     if data is None:
-        raise ValueError("Kein schema.org-Rezept auf der Seite gefunden")
-    return from_schema_org(data)
+        raise ValueError("Kein Rezept auf der Seite gefunden")
+    r = from_schema_org(data)
+    r.warnings.append("Rezept aus einem Artikeltext erkannt – Zutaten und Schritte bitte kurz prüfen.")
+    return r
 
 
 def _nutrition(r: Recipe, n: dict[str, Any]) -> None:
