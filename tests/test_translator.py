@@ -26,9 +26,36 @@ def test_half_speed_rounds_up_with_warning():
     assert w
 
 
-def test_turbo_not_supported():
+def test_turbo_approximated_as_max_speed():
     w = []
-    assert parse_setting("Turbo", w) is None and w
+    s = parse_setting("Turbo", w)
+    assert s is not None and s.speed == 10 and w
+
+
+def test_count_unit_becomes_stueck():
+    i = parse_ingredient_line("1 Dose Tomaten, gehackt")
+    assert i.unit == "Stück" and i.amount == "1" and "Dose" in i.name and "Tomaten" in i.name
+
+
+def test_count_unit_zehen():
+    i = parse_ingredient_line("3 Zehen Knoblauch")
+    assert i.unit == "Stück" and i.amount == "3" and "Knoblauch" in i.name
+
+
+def test_ml_converted_to_grams():
+    i = parse_ingredient_line("200 ml Milch")
+    assert i.unit == "g" and i.amount == "200" and i.name == "Milch"
+
+
+def test_liter_converted_to_grams():
+    i = parse_ingredient_line("1 l Wasser")
+    assert i.unit == "g" and i.amount == "1000" and i.name == "Wasser"
+
+
+def test_knetstufe_approximated_with_warning():
+    w = []
+    s = parse_setting("2 Min./Knetstufe", w)
+    assert s is not None and s.speed == 3 and s.time_s == 120 and w
 
 
 def test_step_split_kneading():
@@ -68,7 +95,7 @@ def test_ingredient_lines():
     i = parse_ingredient_line("1 TL Backpulver")
     assert (i.amount, i.unit) == ("1", "Tl")
     i = parse_ingredient_line("200 ml Milch")
-    assert (i.amount, i.unit, i.name) == ("200", "", "Milch (ml)")
+    assert (i.amount, i.unit, i.name) == ("200", "g", "Milch")
     i = parse_ingredient_line("2 Eier")
     assert (i.amount, i.unit, i.name) == ("2", "", "Eier")
     i = parse_ingredient_line("½ TL Salz")
