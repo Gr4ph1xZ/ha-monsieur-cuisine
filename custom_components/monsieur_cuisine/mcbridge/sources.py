@@ -217,14 +217,19 @@ def from_simple(title: str, steps: list[str], ingredients: list[dict[str, Any]],
 _DURATION = re.compile(r"(\d+)(?:\s*(?:-|–|bis)\s*(\d+))?\s*(min|std|stunde)", re.I)
 
 
+def minutes_in_steps(r: Recipe) -> int:
+    total = 0.0
+    for s in r.steps:
+        named = sum(int(m[2] or m[1]) * (1 if m[3].lower() == "min" else 60) for m in _DURATION.finditer(s.description or s.title))
+        total += max(named, s.setting.time_s / 60 if s.setting else 0)  # Zeit im Text und in der Einstellung ist dieselbe
+    return round(total)
+
+
 def fill_times(r: Recipe) -> None:
     """Fehlende Zeiten aus den Schritten schätzen (das Gerät verlangt welche)."""
     if not r.ready_in_min:
-        total = sum(int(m[2] or m[1]) * (1 if m[3].lower() == "min" else 60)
-                    for s in r.steps for m in _DURATION.finditer(s.description or s.title))
-        total += sum(s.setting.time_s for s in r.steps if s.setting) // 60 if not total else 0
         r.preparation_min = r.preparation_min or 10
-        r.ready_in_min = r.preparation_min + total
+        r.ready_in_min = r.preparation_min + minutes_in_steps(r)
         r.warnings.append("Zeiten nicht angegeben – aus den Schritten geschätzt.")
     elif not r.preparation_min:
         r.preparation_min = min(10, r.ready_in_min)
@@ -236,4 +241,4 @@ def looks_merged(r: Recipe) -> bool:
     return len(r.groups) == 1 and len(names) >= 15 and len(names) - len(set(names)) >= 3
 
 
-__all__ = ["fill_times", "looks_merged", "from_schema_org", "from_simple", "from_html", "find_schema_recipe", "Ingredient"]
+__all__ = ["fill_times", "minutes_in_steps", "looks_merged", "from_schema_org", "from_simple", "from_html", "find_schema_recipe", "Ingredient"]
