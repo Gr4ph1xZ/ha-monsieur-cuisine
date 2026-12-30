@@ -35,7 +35,10 @@
           "keep_video": "Keep videos",
           "stt_entity": "Speech recognition",
           "vision_ai": "AI with image recognition",
-          "shopping_list": "Shopping list"
+          "shopping_list": "Shopping list",
+          "air_fryer_temperature": "Air fryer: temperature",
+          "air_fryer_time": "Air fryer: time",
+          "air_fryer_start": "Air fryer: start"
         },
         "data_description": {
           "ai_task": "AI tasks come from other integrations, e.g. OpenAI, Google Gemini or Ollama. First selected = asked first. Pick an AI task without tools (no access to Home Assistant): the text comes from third-party websites.",
@@ -44,7 +47,10 @@
           "keep_video": "Saves the video of a recipe in Home Assistant so that you can watch it again (up to 150 MB each, in /config/monsieur_cuisine/pictures, included in backups). For your own use only.",
           "stt_entity": "For voice input in the card and for videos in which the recipe is spoken. The audio is sent to this service.",
           "vision_ai": "Only for videos that merely show the recipe on screen. Still frames are sent to this AI. If empty, the AI above is used if it understands images.",
-          "shopping_list": "Ingredients go here when you tick the box while adding a recipe or tap the button in a recipe."
+          "shopping_list": "Ingredients go here when you tick the box while adding a recipe or tap the button in a recipe.",
+          "air_fryer_temperature": "Number entity for the temperature of your air fryer. Recipe steps can then be sent to the air fryer.",
+          "air_fryer_time": "Number entity for the cooking time.",
+          "air_fryer_start": "Button, script or switch that starts it. Leave empty to always start at the device."
         }
       }
     }
@@ -248,6 +254,24 @@
         "url": {
           "name": "Link to the video",
           "description": "Only needed if the recipe does not come from a video."
+        }
+      }
+    },
+    "set_air_fryer": {
+      "name": "Set air fryer",
+      "description": "Sets temperature and time on the chosen air fryer and starts it if wanted.",
+      "fields": {
+        "temperature": {
+          "name": "Temperature",
+          "description": "Degrees Celsius."
+        },
+        "minutes": {
+          "name": "Time",
+          "description": "Minutes."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Start right away. Only use this when the basket is in place."
         }
       }
     }

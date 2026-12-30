@@ -67,6 +67,11 @@ CONF_AI_TASK = "ai_task"
 CONF_TWO_VERSIONS = "two_versions"
 # Video zum Rezept aufheben, damit man es später noch ansehen kann
 CONF_KEEP_VIDEO = "keep_video"
+# Heißluftfritteuse: vom Nutzer gewählte Entitäten
+CONF_FRYER_TEMPERATURE = "air_fryer_temperature"
+CONF_FRYER_TIME = "air_fryer_time"
+CONF_FRYER_START = "air_fryer_start"
+SERVICE_AIR_FRYER = "set_air_fryer"
 MAX_VIDEO_BYTES = 200_000_000
 ATTR_SELECTED = "selected"
 SERVICE_CREATE_VERSIONS = "create_versions"

@@ -19,10 +19,14 @@ from .const import (
     ATTR_RECIPE_ID,
     ATTR_SELECTED,
     ATTR_URL,
+    CONF_FRYER_START,
+    CONF_FRYER_TEMPERATURE,
+    CONF_FRYER_TIME,
     CONF_SHOPPING,
     CONF_STT,
     DATA_EXTRAS,
     DOMAIN,
+    SERVICE_AIR_FRYER,
     SERVICE_CREATE_VERSIONS,
     SERVICE_DELETE_RECIPE,
     SERVICE_GET_RECIPE,
@@ -32,6 +36,7 @@ from .const import (
     SERVICE_SUGGEST_CHANGE,
     SERVICE_UPDATE_RECIPE,
 )
+from .airfryer import set_air_fryer
 from .extras import Extras, basis
 from .mcbridge import build_payload, recipe_from_api
 from .mcbridge.client import McApiError
@@ -323,7 +328,17 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
         # Damit die Karte nur zeigt, was eingerichtet ist
         return {**await list_recipes(client), "features": {
             "ai": bool(ai_entities(hass, None)), "speech": _option(hass, CONF_STT), "shopping_list": bool(_option(hass, CONF_SHOPPING)),
-            "pictures": can_see()}}
+            "pictures": can_see(), "air_fryer": bool(_option(hass, CONF_FRYER_TEMPERATURE) and _option(hass, CONF_FRYER_TIME)),
+            "air_fryer_start": bool(_option(hass, CONF_FRYER_START))}}
+
+    async def fryer(call: ServiceCall) -> ServiceResponse:
+        options = {key: _option(hass, key) for key in (CONF_FRYER_TEMPERATURE, CONF_FRYER_TIME, CONF_FRYER_START)}
+        return await set_air_fryer(hass, options, call.data["temperature"], call.data["minutes"], call.data["start"])
+
+    hass.services.async_register(DOMAIN, SERVICE_AIR_FRYER, fryer, supports_response=SupportsResponse.OPTIONAL, schema=vol.Schema({
+        vol.Required("temperature"): vol.All(vol.Coerce(int), vol.Range(min=30, max=260)),
+        vol.Required("minutes"): vol.All(vol.Coerce(int), vol.Range(min=1, max=1440)),
+        vol.Optional("start", default=False): cv.boolean}))
 
     async def update(client: Any, data: dict[str, Any]) -> dict[str, Any]:
         recipe_id = data[ATTR_RECIPE_ID]

@@ -43,6 +43,9 @@ from .const import (
     CONF_KEEP_VIDEO,
     CONF_TWO_VERSIONS,
     CONF_AI_TASK,
+    CONF_FRYER_START,
+    CONF_FRYER_TEMPERATURE,
+    CONF_FRYER_TIME,
     CONF_SHOPPING,
     CONF_STT,
     CONF_VISION,
@@ -305,7 +308,8 @@ class McOptionsFlow(OptionsFlow):
                       CONF_VIDEO_HELPER: (user_input.get(CONF_VIDEO_HELPER) or "").strip(),
                       CONF_STT: user_input.get(CONF_STT) or "",
                       CONF_VISION: user_input.get(CONF_VISION) or "",
-                      CONF_SHOPPING: user_input.get(CONF_SHOPPING) or ""}
+                      CONF_SHOPPING: user_input.get(CONF_SHOPPING) or "",
+                      **{key: user_input.get(key) or "" for key in (CONF_FRYER_TEMPERATURE, CONF_FRYER_TIME, CONF_FRYER_START)}}
             )
         return self.async_show_form(
             step_id="init",
@@ -340,5 +344,10 @@ class McOptionsFlow(OptionsFlow):
                     CONF_SHOPPING,
                     description={"suggested_value": options.get(CONF_SHOPPING) or None},
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="todo")),
+                **{vol.Optional(key, description={"suggested_value": options.get(key) or None}):
+                   selector.EntitySelector(selector.EntitySelectorConfig(domain=domains))
+                   for key, domains in ((CONF_FRYER_TEMPERATURE, ["number", "input_number"]),
+                                        (CONF_FRYER_TIME, ["number", "input_number"]),
+                                        (CONF_FRYER_START, ["button", "input_button", "script", "switch"]))},
             }),
         )

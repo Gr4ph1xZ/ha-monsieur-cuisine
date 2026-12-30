@@ -145,3 +145,24 @@ refresh_pictures:
       selector:
         text:
           type: url
+
+set_air_fryer:
+  fields:
+    temperature:
+      required: true
+      selector:
+        number:
+          min: 30
+          max: 260
+          unit_of_measurement: "°C"
+    minutes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+    start:
+      default: false
+      selector:
+        boolean:
