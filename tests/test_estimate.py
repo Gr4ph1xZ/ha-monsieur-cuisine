@@ -166,3 +166,12 @@ def test_only_real_estimates_are_marked():
 def test_no_invented_accessories():
     with pytest.raises(ValueError, match="Schneidscheibe"):
         _machine(("Kartoffeln einwiegen", "600 g Kartoffeln wiegen.", {"weight": 600}), ("Reiben", "Reibscheibe einsetzen, Kartoffeln reiben.", {"time_s": 10, "speed": 4}))
+
+
+def test_estimated_salt_fits_the_dish():
+    r = Recipe(title="Brot", groups=[IngredientGroup("Zutaten", [Ingredient("Käse", "225", "g"), Ingredient("Brot"), Ingredient("Salz"), Ingredient("Pfeffer")])], steps=[Step("Mischen", "Alles mischen.")])
+    apply_estimate({"amounts": [{"nr": 2, "amount": 100, "unit": "g"}, {"nr": 3, "amount": 1, "unit": "TL"}, {"nr": 4, "amount": 0.5, "unit": "TL"}]}, r)
+    assert [(i.amount, i.unit) for i in r.groups[0].ingredients[2:]] == [("0,5", "TL"), ("0,25", "TL")]
+    r = Recipe(title="Suppe", groups=[IngredientGroup("Zutaten", [Ingredient("Kürbis", "1000", "g"), Ingredient("Sahne"), Ingredient("Salz")])], steps=[Step("Kochen", "Alles kochen.")])
+    apply_estimate({"amounts": [{"nr": 2, "amount": 200, "unit": "ml"}, {"nr": 3, "amount": 2, "unit": "TL"}]}, r)
+    assert (r.groups[0].ingredients[2].amount, r.groups[0].ingredients[2].unit) == ("2", "TL")
