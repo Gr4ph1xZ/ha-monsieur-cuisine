@@ -37,6 +37,7 @@
           "vision_ai": "KI mit Bilderkennung",
           "shopping_list": "Einkaufsliste",
           "meal_calendar": "Kalender für andere Mahlzeiten",
+          "pantry_list": "Vorratsliste",
           "machine_plug": "Steckdose der Küchenmaschine",
           "machine_power": "Verbrauch der Küchenmaschine"
         },
@@ -49,6 +50,7 @@
           "vision_ai": "Nur für Videos, in denen das Rezept nur eingeblendet oder gezeigt wird. Einzelbilder des Videos gehen dann an diese KI. Ohne Auswahl wird die KI oben benutzt, falls sie Bilder versteht.",
           "shopping_list": "Hierhin kommen Zutaten, wenn du es beim Hinzufügen ankreuzt oder in einem Rezept antippst.",
           "meal_calendar": "Mahlzeiten ohne Rezept, zum Beispiel „Pizza bestellen“, kommen hierhin. Rezepte stehen immer im Wochenplaner der Maschine.",
+          "pantry_list": "To-do-Liste mit dem, was ihr zu Hause habt. Das Fälligkeitsdatum ist das Ablaufdatum. Daraus entstehen Rezeptvorschläge.",
           "machine_plug": "Schaltbare Steckdose. Damit lässt sich die Maschine aus der Karte heraus wecken: Sie schaltet sich nach einigen Minuten selbst ab und startet wieder, wenn der Strom kurz weg war.",
           "machine_power": "Leistungsmesser der Steckdose. Solange die Maschine arbeitet, wird der Strom nie unterbrochen."
         }
@@ -162,6 +164,10 @@
         "recipe_id": {
           "name": "Rezept-ID",
           "description": "ID eines eigenen Rezepts, siehe „Eigene Rezepte auflisten“."
+        },
+        "catalog": {
+          "name": "Aus dem Katalog",
+          "description": "Das Rezept stammt aus dem Monsieur-Cuisine-Katalog, nicht aus den eigenen."
         }
       }
     },
@@ -226,6 +232,10 @@
         "dry_run": {
           "name": "Nur Vorschau",
           "description": "Nichts eintragen, nur die Zutaten mit Vorauswahl zurückgeben."
+        },
+        "catalog": {
+          "name": "Aus dem Katalog",
+          "description": "Das Rezept stammt aus dem Monsieur-Cuisine-Katalog, nicht aus den eigenen."
         }
       }
     },
@@ -289,6 +299,20 @@
         }
       }
     },
+    "suggest_recipes": {
+      "name": "Rezepte vorschlagen",
+      "description": "Findet eigene Rezepte und Rezepte aus dem Monsieur-Cuisine-Katalog zu Zutaten. Ohne Angabe zählt, was im Vorrat bald abläuft.",
+      "fields": {
+        "ingredients": {
+          "name": "Zutaten",
+          "description": "Höchstens sechs, zum Beispiel Zucchini und Feta."
+        },
+        "stock_only": {
+          "name": "Nur Vorrat",
+          "description": "Nur die Vorratsliste zurückgeben, nichts suchen."
+        }
+      }
+    },
     "plan_meal": {
       "name": "Mahlzeit einplanen",
       "description": "Plant ein Rezept für einen Tag ein, auch im Wochenplaner der Maschine.",
@@ -338,6 +362,7 @@
             "name": "Name",
             "temperature_entity": "Temperatur",
             "time_entity": "Zeit",
+            "mode_entity": "Modus",
             "start_entity": "Start",
             "words": "Erkennungswörter",
             "plug_entity": "Steckdose",
@@ -347,6 +372,7 @@
             "name": "Leer lassen für den üblichen Namen.",
             "temperature_entity": "Zahl, Warmwasserbereiter oder Thermostat für die Zieltemperatur.",
             "time_entity": "Zahl für die Garzeit. Ein Wasserkocher braucht keine.",
+            "mode_entity": "Nur für Wasserkocher mit eigenem Modus: Auswahl zwischen Aufkochen und Erhitzen. Wird passend zur Temperatur gewählt.",
             "start_entity": "Taste, Schalter oder Skript. Leer lassen, wenn du immer am Gerät starten möchtest.",
             "words": "Nur für „Anderes Gerät“: Wörter mit Komma getrennt, an denen ein Schritt erkannt wird, zum Beispiel: Reiskocher, Reis kochen",
             "plug_entity": "Schaltbare Steckdose des Geräts. Ist es beim Einstellen nicht erreichbar, geht der Strom kurz aus und wieder an.",
@@ -361,6 +387,7 @@
             "name": "Name",
             "temperature_entity": "Temperatur",
             "time_entity": "Zeit",
+            "mode_entity": "Modus",
             "start_entity": "Start",
             "words": "Erkennungswörter",
             "plug_entity": "Steckdose",
@@ -370,6 +397,7 @@
             "name": "Leer lassen für den üblichen Namen.",
             "temperature_entity": "Zahl, Warmwasserbereiter oder Thermostat für die Zieltemperatur.",
             "time_entity": "Zahl für die Garzeit. Ein Wasserkocher braucht keine.",
+            "mode_entity": "Nur für Wasserkocher mit eigenem Modus: Auswahl zwischen Aufkochen und Erhitzen. Wird passend zur Temperatur gewählt.",
             "start_entity": "Taste, Schalter oder Skript. Leer lassen, wenn du immer am Gerät starten möchtest.",
             "words": "Nur für „Anderes Gerät“: Wörter mit Komma getrennt, an denen ein Schritt erkannt wird, zum Beispiel: Reiskocher, Reis kochen",
             "plug_entity": "Schaltbare Steckdose des Geräts. Ist es beim Einstellen nicht erreichbar, geht der Strom kurz aus und wieder an.",
