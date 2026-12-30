@@ -36,6 +36,8 @@
       cook: "Kochanleitung starten", resume: "Weiterkochen", ready2: "Alles bereitlegen", start: "Los geht’s", next: "Weiter", prev: "Zurück",
       finish: "Fertig", done: "Guten Appetit!", doneHint: "Alle Schritte sind geschafft.", of: "von", quit: "Kochmodus beenden", need: "Dafür brauchst du",
       timer: "Timer", timerDone: "Zeit ist um", stopIt: "Ausschalten", cancelTimer: "Timer abbrechen", h: "Std.", sec: "Sek.",
+      fry: (f) => `Fritteuse einstellen: ${f.temperature} °C, ${f.minutes} Min.`, frySet: (f) => `Eingestellt: ${f.temperature} °C, ${f.minutes} Min.`, frying: "Die Fritteuse wird eingestellt …",
+      fryCheck: "Ist der Korb gefüllt und eingesetzt?", fryStart: "Jetzt starten", fryRuns: "Die Fritteuse läuft.", fryHand: "Bitte am Gerät starten.", guess: "Richtwert",
       machine: "Küchenmaschine", classic: "Klassisch", version: "Version",
       versions: "Zweite Version erstellen", versionsHint: "Dieses Rezept gibt es erst in einer Version.",
       versionsAgain: "Klassische Version erneuern", outdated: "Die Zutaten wurden geändert, die klassische Version passt vielleicht nicht mehr.",
@@ -78,6 +80,8 @@
       cook: "Start cooking guide", resume: "Continue cooking", ready2: "Get everything ready", start: "Let’s go", next: "Next", prev: "Back",
       finish: "Finish", done: "Enjoy your meal!", doneHint: "All steps are done.", of: "of", quit: "Leave cooking mode", need: "You need",
       timer: "Timer", timerDone: "Time is up", stopIt: "Turn off", cancelTimer: "Cancel timer", h: "h", sec: "sec",
+      fry: (f) => `Set air fryer: ${f.temperature} °C, ${f.minutes} min`, frySet: (f) => `Set: ${f.temperature} °C, ${f.minutes} min`, frying: "Setting the air fryer …",
+      fryCheck: "Is the basket filled and in place?", fryStart: "Start now", fryRuns: "The air fryer is running.", fryHand: "Please start it at the device.", guess: "Estimate",
       machine: "Machine", classic: "Classic", version: "Version",
       versions: "Create second version", versionsHint: "This recipe has only one version so far.",
       versionsAgain: "Renew classic version", outdated: "The ingredients have changed, the classic version may no longer fit.",
@@ -106,6 +110,8 @@
       border: 1px solid var(--divider-color); background: var(--secondary-background-color); color: var(--primary-text-color); }
     button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
       outline: 2px solid var(--primary-color); outline-offset: 1px; }
+    .fry { margin: 8px 0; }
+    .guide .fry button { font-size: 1.1em; min-height: 56px; }
     button:disabled { opacity: .5; cursor: default; }
     button.main { background: var(--primary-color); border-color: transparent; color: var(--text-primary-color, #fff); }
     button.danger { background: var(--error-color); border-color: transparent; color: #fff; }
@@ -502,9 +508,10 @@
           old && full.outdated && hint(t.outdated, create(t.versionsAgain)),
           !old && classic.length > 0 && !r.steps.some((s) => s.setting) && hint(t.noMachine, create(t.versions)),
           !classic.length && create(t.versions) && hint(t.versionsHint, create(t.versions)),
-          h("ol", { class: "steps" }, list.map((s) => h("li", {}, h("strong", {}, s.title), " ",
+          h("ol", { class: "steps" }, list.map((s, n) => h("li", {}, h("strong", {}, s.title), " ",
             s.setting && h("span", { class: "badge" }, this._setting(s.setting)), s.text && s.text !== s.title && h("div", {}, s.text),
             s.uses?.length > 0 && h("div", { class: "muted" }, `${t.need}: ${s.uses.join(", ")}`),
+            this._fryer(list, n) && this._fryButton(this._fryer(list, n)),
             s.picture && picture(s.picture, "")))),
           !old && classic.length > 0 && r.steps.some((s) => s.setting) && create(t.rewrite)].filter(Boolean));
       };
@@ -597,6 +604,36 @@
       return { heat: [...new Set(heat)], times };
     }
 
+    // Schritt für die Heißluftfritteuse → Temperatur und Minuten. "Heißluft" allein meint den Backofen.
+    _fryer(steps, n) {
+      if (!this._features?.air_fryer || steps[n].setting) return null;
+      const all = steps.map((s) => `${s.title}. ${s.text}`);
+      const fryer = /air.?fryer|frit(?:t)?euse/i;
+      const text = all[n];
+      if (!fryer.test(text) && !(all.slice(0, n).some((x) => fryer.test(x)) && !/ofen|pfanne|topf/i.test(text) && /back|gar(?:en|t)\b|frittier|röst/i.test(text))) return null;
+      const minutes = this._facts(text).times.find((x) => x.seconds >= 60);
+      const degrees = all.slice(0, n + 1).reverse().filter((x) => x === text || fryer.test(x)).map((x) => this._facts(x).heat.find((y) => /°C/.test(y))).find(Boolean);
+      return minutes && degrees ? { temperature: parseInt(degrees, 10), minutes: Math.round(minutes.seconds / 60) } : null;
+    }
+
+    // Erst einstellen, dann mit zweitem Tippen starten: Niemand soll aus Versehen heizen
+    _fryButton(f, started) {
+      const t = this._t;
+      const box = h("div", { class: "fry", "aria-live": "polite" });
+      const send = async (start) => {
+        box.replaceChildren(h("div", { class: "msg" }, t.frying));
+        try {
+          const done = await this._call("set_air_fryer", { ...f, start });
+          if (start) started?.();
+          box.replaceChildren(h("div", { class: "msg" }, start ? t.fryRuns : t.frySet(done), !start && h("div", {}, this._features.air_fryer_start ? t.fryCheck : t.fryHand),
+            !start && this._features.air_fryer_start && h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "main", onclick: () => send(true) }, t.fryStart))));
+        } catch (err) { box.replaceChildren(this._error(err), first()); }
+      };
+      const first = () => h("button", { onclick: () => send(false) }, h("ha-icon", { icon: "mdi:pot-steam", "aria-hidden": "true" }), " ", t.fry(f));
+      box.append(first());
+      return box;
+    }
+
     _showGuide() {
       const t = this._t;
       const g = this._guide;
@@ -618,18 +655,26 @@
           h("div", { class: "words" }, h("h1", {}, t.done), h("p", {}, t.doneHint)));
       } else {
         const facts = this._facts(`${s.title}. ${s.text}`);
+        const fryer = this._fryer(g.steps, g.step);
         // Titel weglassen, wenn er nur der Anfang des Texts ist
         const same = s.text.startsWith(s.title.length > 30 ? s.title.slice(0, 25) : s.title);
         page = h("div", { class: "page" }, s.picture && picture(s.picture, ""),
           h("div", { class: "words" }, !same && h("h1", {}, s.title), (s.text && (s.text !== s.title || same)) && h("p", { style: same ? "font-size:1.6em" : "" }, s.text),
-            (facts.heat.length > 0 || facts.times.length > 0) && h("div", { class: "facts" },
+            (facts.heat.length > 0 || facts.times.length > 0 || /geschätzt/i.test(s.text)) && h("div", { class: "facts" },
               facts.heat.map((x) => h("div", { class: "fact" }, symbol("mdi:thermometer"), x)),
               facts.times.map((x) => h("button", { class: "fact time", onclick: () => {
                 this._sound();
                 g.timers.push({ label: `${t.step} ${g.step + 1}`, end: Date.now() + x.seconds * 1000 });
                 this._keep();
                 this._clock();
-              } }, symbol("mdi:timer-outline"), `${t.timer} ${x.label}`))),
+              } }, symbol("mdi:timer-outline"), `${t.timer} ${x.label}`)),
+              /geschätzt/i.test(s.text) && h("div", { class: "fact" }, symbol("mdi:approximately-equal"), t.guess)),
+            fryer && this._fryButton(fryer, () => {
+              this._sound();
+              g.timers.push({ label: `${t.step} ${g.step + 1}`, end: Date.now() + fryer.minutes * 60000 });
+              this._keep();
+              this._clock();
+            }),
             s.uses?.length > 0 && h("div", { class: "need" }, h("div", { class: "muted" }, t.need), h("ul", {}, s.uses.map((x) => h("li", {}, x))))));
       }
       let from = null;
