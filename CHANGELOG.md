@@ -4,6 +4,10 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.22.2] – 2026-12-30
+### Fixed
+- Cookidoo recipes get their weighing steps and amounts again. This works without an AI and was skipped together with it in 0.22.0.
+
 ## [0.22.1] – 2026-12-30
 ### Fixed
 - Recipes that already contain machine settings, such as those from Cookidoo, read cleanly now: ingredients the steps abbreviate (“Weizen” for “Weizenkörner”, “Öl” for “Olivenöl”) get their own weighing step in the right place, and what was just weighed in is no longer to be added again in the next step.
