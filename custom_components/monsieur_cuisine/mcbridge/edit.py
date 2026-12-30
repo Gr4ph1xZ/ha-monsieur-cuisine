@@ -338,6 +338,7 @@ def _plain(text: str) -> str:
 def _keyword(name: str) -> str:
     """Hauptwort einer Zutat, klein und ohne Mehrzahl-Endung: "passierte Tomaten" → "tomat"."""
     base = re.sub(r"\(.*?\)", " ", name).split(",")[0]
+    base = re.sub(r"^\s*(?:Würfel|Päckchen|Bund|Zehen?|Scheiben?|Dosen?|Becher|Tassen?|Topf|Zweige?|Stangen?)\s+(?=[A-ZÄÖÜ])", "", base)
     nouns = re.findall(r"\b[A-ZÄÖÜ][a-zäöüß]{2,}", base) or re.findall(r"[^\W\d_]{3,}", base)
     word = _plain(max(nouns, key=len)) if nouns else ""
     return re.sub(r"(en|er|es|n|e|s)$", "", word) if len(word) > 5 else word
@@ -346,13 +347,42 @@ def _keyword(name: str) -> str:
 _REST = re.compile(r"\balle[sn]?\b|\bzutaten\b|\brestliche")
 
 
+_PART = re.compile(r"(?:kor|wurfel|scheib|filet|stuck|streif|flock|blatt)\w*$")
+
+
+def _words(r: Recipe, texts: list[str]) -> dict[int, str]:
+    """Wie der Text jede Zutat nennt. Schritte kürzen gern ab: "Weizen" für Weizenkörner, "Öl" für Olivenöl."""
+    low = " ".join(_plain(t) for t in texts)
+    items = [i for g in r.groups for i in g.ingredients]
+    out = {id(i): _keyword(i.name) for i in items}
+    taken = {w for w in out.values() if w and w in low}
+    tokens = sorted({_plain(t) for text in texts for t in re.findall(r"\b[A-ZÄÖÜ][\wäöüß]+", text)}, key=len, reverse=True)
+    for i in items:
+        word = out[id(i)]
+        if not word or word in low:
+            continue
+        for token in tokens:
+            stem = re.sub(r"(en|er|es|n|e|s)$", "", token) if len(token) > 5 else token
+            if any(stem.startswith(t) or t.startswith(stem) for t in taken):  # gehört schon zu einer anderen Zutat
+                continue
+            if word.endswith(stem) and (len(stem) >= 4 or stem == "ol") or len(stem) >= 4 and word.startswith(stem) and _PART.search(word[len(stem):]):
+                out[id(i)] = stem
+                break
+    return out
+
+
+def _named(word: str, text: str) -> bool:
+    return bool(re.search(r"\bol\b", text)) if word == "ol" else word in text
+
+
 def uses(r: Recipe, texts: list[str]) -> list[list[str]]:
     """Je Schritt die Zutaten, die dort zum ersten Mal vorkommen."""
     return [[_need(i) for i in found] for found in _used(r, texts)]
 
 
 def _need(i: Ingredient) -> str:
-    return re.sub(r"\((?:n|en|e|r|er|s)\)", "", _ingredient(i))
+    text = re.sub(r"\((?:n|en|e|r|er|s)\)", "", _ingredient(i))
+    return re.sub(r"^(\d*)[.,](5|25|75)(?= )", lambda m: f"{m[1].lstrip('0')}{ {'5': '½', '25': '¼', '75': '¾'}[m[2]]}", text)
 
 
 _WEIGH = re.compile(r"\b(?:ab|ein)?wiegen\b|\b(?:ab|ein)gewogen|\babmessen\b|\bbereit(?:legen|stellen)\b|\bvorbereiten\b")
@@ -362,9 +392,10 @@ def _used(r: Recipe, texts: list[str]) -> list[list[Ingredient]]:
     out: list[list[Ingredient]] = [[] for _ in texts]
     low = [_plain(t) for t in texts]
     seen: dict[str, int] = {}
+    words = _words(r, texts)
     for i in (i for g in r.groups for i in g.ingredients):
-        word = _keyword(i.name)
-        places = [n for n, t in enumerate(low) if word and re.search(rf"\b{re.escape(word)}|{re.escape(word)}\w{{0,2}}\b", t)]
+        word = words[id(i)]
+        places = [n for n, t in enumerate(low) if word and re.search(rf"\b{re.escape(word)}|{re.escape(word)}\w{{0,2}}\b" if word != "ol" else r"\bol\b", t)]
         # Steht eine Zutat zweimal in der Liste (Teig und Belag), gehört die zweite zur nächsten Erwähnung
         place = places[min(seen.get(word, 0), len(places) - 1)] if places else None
         seen[word] = seen.get(word, 0) + 1
@@ -380,17 +411,18 @@ def _used(r: Recipe, texts: list[str]) -> list[list[Ingredient]]:
 
 def name_amounts(r: Recipe) -> None:
     """Fehlende Mengen an den Schritt anhängen, in dem die Zutat gebraucht wird: Die Maschine zeigt nur den Schritt."""
+    words = _words(r, [f"{s.title} {s.description}" for s in r.steps if not (s.setting and s.setting.mode == "scale")])
     needed = _used(r, [f"{s.title} {s.description}" for s in r.steps])
     scales = [(_plain(f"{s.title} {s.description}"), s.setting.weight) for s in r.steps if s.setting and s.setting.mode == "scale"]
 
     def weighed(i: Ingredient) -> bool:  # hat schon einen eigenen Wiegeschritt mit Menge
-        return any(_keyword(i.name) in text and abs(weight - _grams(i)) < 5 for text, weight in scales)
+        return any(any(w and _named(w, text) for w in (_keyword(i.name), words[id(i)])) and abs(weight - _grams(i)) < 5 for text, weight in scales)
 
     steps: list[Step] = []
     for s, items in zip(r.steps, needed, strict=True):
         text = f"{s.title} {s.description}"
         low = _plain(text)
-        missing = [i for i in items if not (weighed(i) and _keyword(i.name) in low) and (i.amount and not re.search(rf"(?<!\d){re.escape(str(i.amount)).replace(chr(92) + ".", "[.,]")}(?!\d)", text)) or _keyword(i.name) not in low]
+        missing = [i for i in items if not weighed(i) and (i.amount and not re.search(rf"(?<!\d){re.escape(str(i.amount)).replace(chr(92) + ".", "[.,]")}(?!\d)", text)) or not weighed(i) and not _named(words[id(i)] or "-", low)]
         if missing and not (s.setting and s.setting.mode == "scale"):
             extra = f"Zutaten: {', '.join(_need(i) for i in missing)}."
             joined = f"{s.description or s.title} {extra}"
@@ -405,25 +437,62 @@ def name_amounts(r: Recipe) -> None:
 def add_missing_scales(r: Recipe) -> int:
     """Für jede Gramm-Zutat ohne Wiegeschritt einen einfügen, direkt vor dem ersten Gebrauch."""
     added = 0
+    words = _words(r, [f"{s.title} {s.description}" for s in r.steps])
+    bowl: dict[int, list[str]] = {}  # Schritt → Zutaten, die beim Wiegen schon hineinkommen
     for i in (i for g in r.groups for i in g.ingredients):
-        grams, word = _grams(i), _keyword(i.name)
+        grams, word = _grams(i), words[id(i)]
         if grams < 5 or not word:
             continue
-        if any(s.setting and s.setting.mode == "scale" and word in _plain(f"{s.title} {s.description}") for s in r.steps):
+        if any(s.setting and s.setting.mode == "scale" and any(_named(w, _plain(f"{s.title} {s.description}")) for w in (word, _keyword(i.name))) for s in r.steps):
             continue
         name = re.sub(r"\s*\(.*?\)", "", i.name).split(",")[0].strip()
         texts = [_plain(f"{s.title} {s.description}") for s in r.steps]
-        place = next((n for n, t in enumerate(texts) if word in t), None)
+        place = next((n for n, t in enumerate(texts) if _named(word, t)), None)
         if place is None:  # "Alles verrühren", "die restlichen Zutaten zugeben"
             place = next((n for n, t in enumerate(texts) if _REST.search(t)), None)
         if place is None:
             r.warnings.append(f"{name} kommt in keinem Schritt vor, bitte selbst zugeben.")
             continue
-        r.steps.insert(place, Step(title=f"{name} einwiegen" if len(name) <= 55 else "Zutat einwiegen",
-                                   description=f"{grams} g {name} abwiegen."[:MAX_DESCRIPTION], source=r.steps[place].source,
+        target = r.steps[place]
+        inside = target.setting is not None or bool(re.search(r"mix(?:topf|behalter)", texts[place]))
+        if inside:
+            bowl.setdefault(id(target), []).append(word)
+        r.steps.insert(place, Step(title=f"{name[:1].upper()}{name[1:]} einwiegen" if len(name) <= 55 else "Zutat einwiegen",
+                                   description=f"{grams} g {name} {'in den Mixbehälter einwiegen' if inside else 'abwiegen'}."[:MAX_DESCRIPTION], source=r.steps[place].source,
                                    setting=MachineSetting(mode="scale", weight=max(5, round(grams / 5) * 5))))
         added += 1
+    for s in r.steps:
+        if id(s) in bowl:
+            _already_in(s, bowl[id(s)])
     return added
+
+
+_ADD = re.compile(r"^(?P<list>[^.;:(]{3,}?)\s+(?P<where>in den Mix(?:topf|behälter)\s+)?(?P<verb>(?:hin|da)?zu(?:geben|fügen)|hinzufügen|geben)\b(?P<rest>.*)$", re.S)
+
+
+def _already_in(s: Step, words: list[str]) -> None:
+    """"Mehl, Wasser und Hefe zugeben": Was eben eingewogen wurde, nicht noch einmal zugeben lassen."""
+    if not (m := _ADD.match(s.description or s.title)):
+        return
+    items = [x.strip() for x in re.split(r",|\bund\b", m["list"]) if x.strip()]
+    if any(len(x.split()) > 4 for x in items):
+        return
+    left = [x for x in items if _keyword(x) not in words and _plain(x) not in words]
+    if len(left) == len(items):
+        return
+    gone = [x for x in items if x not in left]
+    if left:
+        text = f"{' und '.join(filter(None, [', '.join(left[:-1]), left[-1]]))} {m['where'] or ''}{m['verb']}{m['rest']}"
+    else:
+        rest = re.sub(r"^\s*(?:,|und\b)\s*", "", m["rest"]).strip()
+        if len(rest) < 4:
+            return
+        # "mahlen und …" braucht noch ein Was, "Teig kneten" nicht
+        text = rest if rest[0].isupper() else f"{' und '.join(gone) if len(gone) < 3 else 'Alles'} {rest}"
+    old = s.title
+    s.description = text[:1].upper() + text[1:]
+    if s.setting is None and _plain(old)[:12] == _plain(m["list"])[:12]:
+        s.title = make_title(s.description)
 
 
 def _tidy(steps: Any) -> list[dict[str, Any]]:

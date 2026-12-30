@@ -152,7 +152,13 @@ def machine_title(text: str) -> str:
     "… geben und fein pulverisieren – so löst …" → "Fein pulverisieren"
     """
     core = re.split(r"\s[–-]\s|;", _clean(text).rstrip(".!"), maxsplit=1)[0]
-    tail = re.split(r"\bund\b|,", core)[-1].strip()
+    parts = [p.strip() for p in re.split(r"\bund\b|,", core)]
+    # "…, mahlen und mit dem Spatel nach unten schieben" → "Mahlen"
+    while len(parts) > 1 and re.search(r"\bspatel\b|\b(?:nach unten|hinunter|herunter|runter)\s?schieben|^(?:umfüllen|beiseite\w*|servieren)", parts[-1], re.I):
+        parts.pop()
+    tail = parts[-1]
+    if re.fullmatch(r"[a-zäöüß]+", tail) and (what := re.match(r"((?:\w+ )?[A-ZÄÖÜ]\w+) in den Mix(?:topf|behälter) geben$", parts[0])):
+        tail = f"{what[1]} {tail}"
     if 3 <= len(tail) <= 40:
         return _cap(tail)
     return make_title(text) if text.strip() else "Mixen"
@@ -193,10 +199,12 @@ def _replace_symbols(text: str) -> str:
 
     In Ketten wie "2 Min./100°C/<Symbol>/Stufe 2" steht vor einer weiteren
     Angabe das Linkslauf-Symbol. Bliebe es stehen, risse die Kette dort ab und
-    Zeit und Temperatur gingen verloren. U+E002 ist die Sanftrührstufe.
+    Zeit und Temperatur gingen verloren. U+E002 ist die Sanftrührstufe, U+E001
+    die Teigstufe ("Teig <Symbol>/2 Min. kneten"). Unbekannte fallen weg.
     """
     text = re.sub(r"/\s*[\ue000-\uf8ff]\s*(?=/)", "/Linkslauf", text)
-    return text.replace("\ue002", "Rührstufe")
+    text = text.replace("\ue002", "Rührstufe").replace("\ue001", "Teigstufe")
+    return re.sub(r"[\ue000-\uf8ff]\s*/?", "", text)
 
 
 def translate_step(text: str, warnings: list[str]) -> list[Step]:

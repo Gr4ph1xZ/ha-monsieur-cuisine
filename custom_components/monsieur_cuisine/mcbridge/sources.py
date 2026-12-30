@@ -111,7 +111,7 @@ def _ingredient_groups(lines: list[Any]) -> list[IngredientGroup]:
     groups: list[IngredientGroup] = [IngredientGroup(name="Zutaten")]
     renamed_first = False
     for raw in lines:
-        line = _strip_tags(str(raw))
+        line = unescape(_strip_tags(str(raw))).strip()
         if not line:
             continue
         m = _HEADING.match(line)

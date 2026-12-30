@@ -55,11 +55,19 @@ def _oven(texts: list[str], n: int, device: Found) -> Found | None:
     return {"temperature": degrees, "minutes": _minutes(text)} if degrees else None
 
 
+def _bakes_now(text: str) -> bool:
+    """Nur vorheizen, Bleche belegen und Teig gehen lassen ist noch kein Backen."""
+    if not re.search(r"vorheiz", text, re.I):
+        return True
+    text = re.sub(r"back(?:ofen|blech|papier|form|rost|rahmen)\w*", "", text, flags=re.I)
+    return any(_BAKING.search(s) and _minutes(s) for s in re.split(r"(?<!Min)(?<!ca)[.!;]\s+", text))
+
+
 def _instead_of_oven(texts: list[str], n: int) -> Found | None:
     """Backofen → Heißluftfritteuse nach der 20/20-Regel: 20 °C weniger, 20 % kürzer. Umluft ist schon kühler angegeben."""
     text = texts[n]
     found = _oven(texts, n, {})
-    if not found or not found["minutes"] or re.search(r"wasserbad|bräter|schwaden", text, re.I) or (re.search(r"vorheiz", text, re.I) and not _BAKING.search(re.sub(r"backofen", "", text, flags=re.I))):
+    if not found or not found["minutes"] or re.search(r"wasserbad|bräter|schwaden", text, re.I) or not _bakes_now(text):
         return None
     fan = re.search(r"umluft|heißluft", text, re.I) and not re.search(r"ober", text, re.I)
     degrees = round((found["temperature"] - (10 if fan else 20)) / 5) * 5
