@@ -57,14 +57,15 @@ Antworte ausschließlich mit {"steps": [...]} als JSON-Objekt, ohne Erklärung. 
 {"title": "...", "text": "...", "setting": null oder Einstellung, "von": Nummer des Originalschritts ab 1}
 Ziel: Ein Rezept, wie es ein erfahrener Koch für diese Maschine schreiben würde: Es gelingt, ist flüssig nachzukochen und kommt mit wenigen Schritten und wenig Abwasch aus. Die Maschine übernimmt so viel wie sinnvoll möglich – abwiegen, zerkleinern, anbraten, kochen, rühren, kneten, pürieren.
 Regeln:
-- Plane zuerst die Reihenfolge: Kaltes und Trockenes zuerst zerkleinern und umfüllen, dann Teig, dann Heißes. So muss der Mixbehälter kaum zwischendurch gespült werden. Ofen rechtzeitig vorheizen, Wartezeiten nutzen.
+- Reihenfolge: Kaltes und Trockenes zuerst zerkleinern und umfüllen, dann Teig, dann Heißes. So muss der Mixbehälter kaum zwischendurch gespült werden. Ofen rechtzeitig vorheizen, Wartezeiten nutzen.
 - Umfüllen, Ausspülen und Messbecher einsetzen gehören in den "text" des passenden Schritts, nie in einen eigenen Schritt.
 - Jede Zutat, die in Gramm angegeben ist (ab 5 g), bekommt einen eigenen Schritt mit "setting": {"weight": Gramm}, auf 5 g gerundet, direkt bevor sie gebraucht wird. Gewogen wird direkt im Mixbehälter: Einwiegen ist zugleich Zugeben, also kein weiterer Schritt "zugeben". Das gilt auch für Flüssigkeiten und für Zutaten, die danach in eine Pfanne, Schüssel oder auf ein Blech kommen.
 - Stücke, die ganz bleiben sollen (Spalten, Scheiben, große Würfel, Ofenkartoffeln, Belag), schneidet, wendet und vermengt man von Hand. Die Maschine nur dort einsetzen, wo es das Gericht nicht schlechter macht.
 - Nach dem Kochen oder Anbraten ist der Inhalt heiß und spritzt: danach höchstens Stufe 3. Nur Pürieren darf schneller sein, mit eingesetztem Messbecher. Käse und anderes vorher reiben und umfüllen; Reibekäse ist schon gerieben.
 - Jeder Schritt nennt seine Zutaten beim Namen und mit Menge ("2 Knoblauchzehen und 1 EL Olivenöl zugeben"). Nie nur "alles einwiegen", "die Zutaten zugeben" oder "die Gewürze" schreiben. Jeder Wiegeschritt gilt für genau eine Zutat. Die Menge steht nur dort, wo die Zutat hineinkommt; danach heißt es "Teig", "Kuchen" oder "Tofu", ohne die Mengen zu wiederholen.
 - Dampfgaren und Garen im Kocheinsatz brauchen Wasser im Mixbehälter: vorher ein Schritt "Wasser einwiegen" mit {"weight": 1000}. Dampfgaraufsatz: 120 °C, Stufe 1. Kocheinsatz (gut für Kartoffeln in Stücken): 100 °C, Stufe 1, etwa 25 Minuten. Danach das Wasser abgießen. Was im Aufsatz gart, vorher abwiegen und umfüllen.
-- Gekochte Kartoffeln für Püree, Teig oder Klöße nur kurz zerkleinern, 10 s Stufe 3, sonst werden sie kleistrig.
+- Gekochte Kartoffeln für Püree, Teig oder Klöße nur kurz zerkleinern, 10 s Stufe 3, und Kartoffelteig nur 20 s Stufe 3 vermengen, sonst wird er kleistrig.
+- Mit "(geschätzt)" markierte Garzeiten für Topf und Pfanne darfst du durch die passende Maschinenzeit ersetzen, ohne den alten Wert zu erwähnen. Backzeit und Backtemperatur bleiben.
 - Mengen in EL, TL, Prisen und Stück ohne Waage zugeben ("setting": null).
 - Zerkleinern, Mixen, Rühren, Kneten, Anbraten, Kochen, Köcheln: "setting": {"time_s": Sekunden, "temperature": 0 bis 130, "speed": 0 bis 10, "reverse": true/false}. Nur ganze Zahlen, ohne Erhitzen temperature 0. Zwiebeln, Knoblauch und Karotten zerkleinert das eingebaute Messer der Maschine, in groben Stücken hineingeben.
 - Backofen, Airfryer, Kühlschrank und Belegen: "setting": null. Nichts davon weglassen.
@@ -313,14 +314,15 @@ def _grams(i: Ingredient) -> int:
 
 
 ESTIMATED = "geschätzt"
+_GUESS = re.compile(rf"\b(?:Etwa \d+ Minuten[^.]*|Bei \d+ °C) \({ESTIMATED}\)\.")
 
 
 def mark_estimates(r: Recipe) -> None:
     """Auch der Wiegeschritt auf der Maschine sagt, dass die Menge nur geschätzt ist."""
-    words = [w for g in r.groups for i in g.ingredients if ESTIMATED in i.name and (w := _keyword(i.name))]
+    guessed = [(w, _grams(i)) for g in r.groups for i in g.ingredients if ESTIMATED in i.name and (w := _keyword(i.name))]
     for s in r.steps:
         text = f"{s.title} {s.description}"
-        if s.setting and s.setting.mode == "scale" and ESTIMATED not in text and any(w in _plain(text) for w in words):
+        if s.setting and s.setting.mode == "scale" and ESTIMATED not in text and any(w in _plain(text) and abs(grams - s.setting.weight) < 5 for w, grams in guessed):
             joined = f"{s.description or s.title} Menge {ESTIMATED}."
             if len(joined) <= MAX_DESCRIPTION:
                 s.description = joined
@@ -377,11 +379,16 @@ def _used(r: Recipe, texts: list[str]) -> list[list[Ingredient]]:
 def name_amounts(r: Recipe) -> None:
     """Fehlende Mengen an den Schritt anhängen, in dem die Zutat gebraucht wird: Die Maschine zeigt nur den Schritt."""
     needed = _used(r, [f"{s.title} {s.description}" for s in r.steps])
+    scales = [(_plain(f"{s.title} {s.description}"), s.setting.weight) for s in r.steps if s.setting and s.setting.mode == "scale"]
+
+    def weighed(i: Ingredient) -> bool:  # hat schon einen eigenen Wiegeschritt mit Menge
+        return any(_keyword(i.name) in text and abs(weight - _grams(i)) < 5 for text, weight in scales)
+
     steps: list[Step] = []
     for s, items in zip(r.steps, needed, strict=True):
         text = f"{s.title} {s.description}"
         low = _plain(text)
-        missing = [i for i in items if (i.amount and not re.search(rf"(?<!\d){re.escape(str(i.amount)).replace(chr(92) + ".", "[.,]")}(?!\d)", text)) or _keyword(i.name) not in low]
+        missing = [i for i in items if not (weighed(i) and _keyword(i.name) in low) and (i.amount and not re.search(rf"(?<!\d){re.escape(str(i.amount)).replace(chr(92) + ".", "[.,]")}(?!\d)", text)) or _keyword(i.name) not in low]
         if missing and not (s.setting and s.setting.mode == "scale"):
             extra = f"Zutaten: {', '.join(_need(i) for i in missing)}."
             joined = f"{s.description or s.title} {extra}"
@@ -444,7 +451,8 @@ def adapted(answer: Any, base: Recipe) -> Recipe:
     text = " ".join(f"{s.title} {s.description}" for s in new.steps)
     known = _numbers(text) | {str(x) for s in new.steps if s.setting for x in (
         s.setting.weight, s.setting.temperature, s.setting.time_s // 60, s.setting.time_s)}
-    before = " ".join(s.description or s.title for s in base.steps)
+    guesses = [m for s in base.steps for m in _GUESS.findall(s.description)]
+    before = _GUESS.sub(" ", " ".join(s.description or s.title for s in base.steps))
     # "20–25 Minuten": einer der beiden Werte genügt
     ranges = re.findall(r"(\d+)\s*(?:-|–|—|bis)\s*(\d+)", before)
     fine = {x for pair in ranges if set(pair) & known for x in pair}
@@ -481,6 +489,11 @@ def adapted(answer: Any, base: Recipe) -> Recipe:
     add_missing_scales(new)
     name_amounts(new)
     mark_estimates(new)
+    minutes = {x for g in guesses for x in re.findall(r"(\d+) Min", g)}
+    for s in new.steps:  # von Hand übernommene Schätzung bleibt als solche erkennbar
+        if not s.setting and ESTIMATED not in s.description and minutes & set(re.findall(r"(\d+) Min", s.description)):
+            if len(marked := f"{s.description} Zeit {ESTIMATED}.") <= MAX_DESCRIPTION:
+                s.description = marked
     if not any(s.setting for s in new.steps):
         raise ValueError("Es wird weder die Waage noch eine Stufe benutzt")
     new.warnings.append("Stufen und Zeiten hat eine KI geschätzt – beim ersten Mal bitte dabeibleiben und nachsehen.")
