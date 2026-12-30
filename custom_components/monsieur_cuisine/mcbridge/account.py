@@ -87,8 +87,10 @@ def planner_event(eintrag: dict) -> PlannerEvent | None:
     if tag is None:
         return None
     rezept = eintrag.get("recipe") or {}
+    url = rezept.get("url") or ""
     teile = [t for t in (
-        rezept.get("url"),
+        # Eigene Rezepte haben keine öffentliche Seite, die Cloud liefert dann ".../recipe/null"
+        None if url.endswith("/null") else url,
         f"Dauer: {rezept['duration']} min" if rezept.get("duration") else None,
     ) if t]
     return PlannerEvent(
