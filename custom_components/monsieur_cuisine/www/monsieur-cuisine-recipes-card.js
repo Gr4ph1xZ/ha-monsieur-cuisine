@@ -262,6 +262,8 @@
     el.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
     return el;
   };
+  // "0.5" → "½", "1.25" → "1¼"
+  const nice = (a) => String(a || "").replace(/^(\d*)[.,](5|25|75)$/, (_, n, f) => `${n === "0" ? "" : n}${{ 5: "½", 25: "¼", 75: "¾" }[f]}`);
   const picture = (url, cls) => (/^(https:\/\/|\/api\/monsieur_cuisine\/picture\/)/.test(url || "")
     ? h("img", { class: cls, src: url, alt: "", loading: "lazy" }) : h("div", { class: cls }));
 
@@ -890,7 +892,7 @@
         full.not_editable && h("div", { class: `msg ${full.catalog ? "" : "warn"}` }, full.not_editable),
         h("h3", {}, t.ingredients),
         r.groups.map((g) => [r.groups.length > 1 && h("h4", {}, g.name),
-          h("ul", {}, g.ingredients.map((i) => h("li", {}, [i.amount, i.unit, i.name].filter(Boolean).join(" "))))]).flat().filter(Boolean),
+          h("ul", {}, g.ingredients.map((i) => h("li", {}, [nice(i.amount), i.unit, i.name].filter(Boolean).join(" "))))]).flat().filter(Boolean),
         h("h3", {}, t.steps), steps);
     }
 
@@ -924,7 +926,7 @@
     _cook(full) {
       this._guide = { id: full.id, title: full.title, image: full.image, clip: full.clip, step: -1, timers: [], have: [],
         steps: full.classic.map(({ title, text, picture, uses, appliance }) => ({ title, text, picture, uses, appliance })),
-        items: full.recipe.groups.flatMap((g) => g.ingredients.map((i) => [i.amount, i.unit, i.name].filter(Boolean).join(" "))) };
+        items: full.recipe.groups.flatMap((g) => g.ingredients.map((i) => [nice(i.amount), i.unit, i.name].filter(Boolean).join(" "))) };
       this._showGuide();
     }
 
@@ -1147,7 +1149,7 @@
         h("div", { class: "row", style: "margin:12px 0 4px" },
           h("button", { onclick: () => set(true) }, t.all), h("button", { onclick: () => set(false) }, t.noneSel)),
         res.ingredients.map((i, n) => h("label", { class: "choice" }, ticks[n],
-          h("span", {}, [i.amount, i.unit, i.name].filter(Boolean).join(" "), i.on_list && h("div", { class: "muted" }, t.onList)))),
+          h("span", {}, [nice(i.amount), i.unit, i.name].filter(Boolean).join(" "), i.on_list && h("div", { class: "muted" }, t.onList)))),
         box, h("div", { class: "row" }, go, back));
       count();
     }
