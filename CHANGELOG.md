@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.16.0] – 2026-12-30
+### Added
+- **Missing amounts are estimated**, for example when a video names none. Estimates are always marked "geschätzt" – in the ingredient list, in the cooking guide, on the shopping list and in the weighing steps on the machine. Existing recipes: "Create second version" or "Rewrite machine version".
+### Fixed
+- Amounts such as "0,5 TL" were listed twice in a step.
+
 ## [0.15.2] – 2026-12-30
 ### Changed
 - Every step names its ingredients **with amounts**, on the machine and in the cooking guide; "weigh everything" shows the full list.

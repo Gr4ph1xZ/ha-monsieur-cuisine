@@ -120,6 +120,10 @@ It lists your recipes, shows ingredients and steps, and lets you edit or delete 
 
 The same functions are available as actions: `list_recipes`, `get_recipe`, `update_recipe`, `suggest_recipe_change`, `delete_recipe`, `add_to_shopping_list`, `create_versions`, `refresh_pictures`. Recipes with automatic programs, several serving sizes or videos can be viewed and deleted, but not edited.
 
+### Missing amounts
+
+If the source names no amounts, the AI estimates them. Estimates are marked "geschätzt" everywhere, so you can tell them from amounts in the source.
+
 ### Cooking guide
 
 "Start cooking guide" shows the classic version full screen, one step at a time: picture, temperature, timers and the ingredients for that step. Swipe or tap to move on. Your position and running timers are kept on the device. The alarm sounds only while the dashboard is open.
