@@ -22,6 +22,7 @@ API_BASE = "https://mc-api.tecpal.com"
 CLIENT_ID = "monsieurcuisineappcompanionclient"
 USER_AGENT = "ha-monsieur-cuisine (inoffiziell)"
 MIN_INTERVAL_S = 1.0
+CATALOG_INTERVAL_S = 0.25  # nur Lesen im öffentlichen Katalog
 
 
 class McApiError(Exception):
@@ -120,8 +121,8 @@ class McClient:
         self._last_call = 0.0
 
     async def _request(self, method: str, path: str, *, params: dict | None = None,
-                       json: Any = None, retry_auth: bool = True) -> Any:
-        wait = MIN_INTERVAL_S - (time.monotonic() - self._last_call)
+                       json: Any = None, retry_auth: bool = True, web: bool = False) -> Any:
+        wait = (CATALOG_INTERVAL_S if web else MIN_INTERVAL_S) - (time.monotonic() - self._last_call)
         if wait > 0:
             await asyncio.sleep(wait)
         self._last_call = time.monotonic()
@@ -132,12 +133,14 @@ class McClient:
             "content-type": "application/json",
             "user-agent": USER_AGENT,
         }
+        if web:  # sonst fehlen im Katalog die Namen der Zutaten
+            headers["device-type"] = "web"
         async with self._session.request(method, f"{API_BASE}/{path.lstrip('/')}", params=params,
                                          json=json, headers=headers) as resp:
             body = await resp.json(content_type=None)
         if resp.status == 401 and retry_auth:
             self._auth.access_token = None
-            return await self._request(method, path, params=params, json=json, retry_auth=False)
+            return await self._request(method, path, params=params, json=json, retry_auth=False, web=web)
         if resp.status >= 400 or (isinstance(body, dict) and body.get("code") not in (0, None)):
             err = McAuthError if resp.status in (401, 403) else McApiError
             raise err(resp.status, body.get("code") if isinstance(body, dict) else None,
@@ -181,7 +184,12 @@ class McClient:
         nur mit ``amount`` und ``id``, also ohne Schritte. Die Sprache steuert
         der ``accept-language``-Kopf, den ``_request`` setzt.
         """
-        return (await self._request("GET", f"api/v2/recipes/{recipe_id}"))["recipe"]
+        return (await self._request("GET", f"api/v2/recipes/{recipe_id}", web=True))["recipe"]
+
+    async def search_catalog(self, query: str, device: str = "") -> list[dict[str, Any]]:
+        """Erste Seite (20 Treffer) der Katalogsuche; sie durchsucht auch die Zutaten."""
+        params = {"q": query, **({"filters[deviceType]": device} if device else {})}
+        return (await self._request("GET", "api/v1/recipes/search/page/1", params=params, web=True)).get("recipes") or []
 
     async def get_own_recipe(self, recipe_id: int) -> dict[str, Any]:
         return (await self._request("GET", f"api/v3/auth/user/recipes/{recipe_id}"))["recipe"]

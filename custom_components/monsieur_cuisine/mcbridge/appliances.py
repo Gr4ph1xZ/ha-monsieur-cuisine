@@ -55,6 +55,18 @@ def _oven(texts: list[str], n: int, device: Found) -> Found | None:
     return {"temperature": degrees, "minutes": _minutes(text)} if degrees else None
 
 
+def _instead_of_oven(texts: list[str], n: int) -> Found | None:
+    """Backofen → Heißluftfritteuse nach der 20/20-Regel: 20 °C weniger, 20 % kürzer. Umluft ist schon kühler angegeben."""
+    text = texts[n]
+    found = _oven(texts, n, {})
+    if not found or not found["minutes"] or re.search(r"wasserbad|bräter|schwaden", text, re.I) or (re.search(r"vorheiz", text, re.I) and not _BAKING.search(re.sub(r"backofen", "", text, flags=re.I))):
+        return None
+    fan = re.search(r"umluft|heißluft", text, re.I) and not re.search(r"ober", text, re.I)
+    degrees = round((found["temperature"] - (10 if fan else 20)) / 5) * 5
+    return {"temperature": max(degrees, 60), "minutes": max(1, round(found["minutes"] * 0.8)),
+            "oven": {"temperature": found["temperature"], "minutes": found["minutes"]}}
+
+
 _BOILING = re.compile(
     r"(?:kochend|siedend|sprudelnd)\w*\s+(?:heiß\w*\s+)?(?:(?:gesalzen|leicht)\w*\s+)*(?:salz)?wasser"
     r"|wasser\b[^.]{0,45}?\b(?:aufkochen|(?:zum )?(?:kochen|sieden)(?: bringen)?|erhitzen|aufsetzen)"
@@ -105,11 +117,14 @@ def suggest(steps: list[dict[str, Any]], devices: list[Found]) -> list[Found | N
     """Je Schritt höchstens ein Gerät mit fertigen Werten. Schritte der Küchenmaschine bleiben außen vor."""
     texts = [f"{s.get('title') or ''}. {s.get('text') or ''}" for s in steps]
     out: list[Found | None] = []
+    fryer = next((d for d in devices if d["kind"] == "air_fryer"), None) if not any(d["kind"] == "oven" for d in devices) else None
     for n, step in enumerate(steps):
         hit = None
         for device in [] if step.get("setting") else devices:
             if (found := KINDS[device["kind"]](texts, n, device)) and (found["minutes"] or not (device.get("has_time") and device["kind"] == "air_fryer")):
                 hit = {**{k: device[k] for k in ("id", "kind", "name", "start")}, "volume": "", **found}
                 break
+        if not hit and fryer and not step.get("setting") and (found := _instead_of_oven(texts, n)):
+            hit = {**{k: fryer[k] for k in ("id", "kind", "name", "start")}, "volume": "", **found}
         out.append(hit)
     return out
