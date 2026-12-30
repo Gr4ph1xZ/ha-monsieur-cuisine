@@ -4,6 +4,10 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.19.2] – 2026-12-30
+### Fixed
+- Plugs that report their power only every few minutes no longer keep the machine "disconnected" after it woke up: a newer message of the machine counts more than an older power reading.
+
 ## [0.19.1] – 2026-12-30
 ### Fixed
 - The connection sensor and "Wake the machine" use the power meter: below 1 W the machine is off, even while the cloud still reports it as connected.
