@@ -205,7 +205,7 @@ def to_pcm(path: Path) -> str:
 
 def to_frames(path: Path, duration: float) -> list[str]:
     """Gleichmäßig verteilte Bilder, je vier auf einem Bogen: weniger Bilder, Schrift bleibt lesbar."""
-    step = max(1.0, (duration or MAX_FRAMES) / MAX_FRAMES)
+    step = max(0.4, (duration or MAX_FRAMES) / MAX_FRAMES)
     subprocess.run([ffmpeg(), "-v", "error", "-i", str(path), "-an", "-vf",
                     f"fps=1/{step:.3f},scale='if(gt(iw,ih),800,540)':-2,tile=2x2:padding=6", "-frames:v", str(MAX_FRAMES // 4),
                     "-q:v", "5", str(path.parent / "bogen%02d.jpg")], capture_output=True, timeout=240, check=False)
@@ -217,7 +217,7 @@ def to_frames(path: Path, duration: float) -> list[str]:
 
 def to_stills(path: Path, duration: float) -> list[str]:
     """Dieselben Zeitpunkte wie to_frames, aber einzeln und in voller Größe (höchstens 1080 breit)."""
-    step = max(1.0, (duration or MAX_FRAMES) / MAX_FRAMES)
+    step = max(0.4, (duration or MAX_FRAMES) / MAX_FRAMES)
     subprocess.run([ffmpeg(), "-v", "error", "-i", str(path), "-an", "-vf", f"fps=1/{step:.3f},scale='min(1080,iw)':-2",
                     "-frames:v", str(MAX_FRAMES), "-q:v", "3", str(path.parent / "einzel%02d.jpg")],
                    capture_output=True, timeout=240, check=False)
