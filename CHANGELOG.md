@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.18.1] – 2026-12-30
+### Fixed
+- Estimated salt and pepper are limited by the size of the dish.
+- Changing an amount that the classic version does not mention keeps that version and its pictures.
+
 ## [0.18.0] – 2026-12-30
 ### Added
 - **Air fryer from the recipe**: choose temperature, time and start of your air fryer in the options, then a recipe step sets it with one tap. Starting needs a second tap. Also as action `set_air_fryer`. Works with any air fryer Home Assistant can control.
