@@ -7,7 +7,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"))
 
 from mcbridge.edit import adapted, scales_only, uses  # noqa: E402
-from mcbridge.estimate import apply_estimate, build_estimate, needs_estimate  # noqa: E402
+from mcbridge.estimate import apply_estimate, apply_times, build_estimate, build_times, needs_estimate, steps_without_time  # noqa: E402
 from mcbridge.models import Ingredient, IngredientGroup, Recipe, Step  # noqa: E402
 from mcbridge.shopping import plan  # noqa: E402
 
@@ -56,6 +56,26 @@ def test_incomplete_estimate_changes_nothing(bad):
     with pytest.raises(ValueError):
         apply_estimate(bad, r)
     assert r == bread()
+
+
+def test_times_are_estimated_and_marked():
+    r = bread()
+    r.steps += [Step("Backen", "Die Kuchen im Backofen backen."), Step("Braten", "Tofu 5 Minuten anbraten."), Step("Kochen", "Soße kochen.")]
+    assert steps_without_time(r) == []  # nur bei geschätzten Rezepten
+    apply_estimate(GOOD, r)
+    assert steps_without_time(r) == [3, 5] and "gesucht" in build_times(r)
+    assert apply_times({"times": [{"step": 3, "minutes": 25, "temperature": 200}, {"step": 4, "minutes": 9}, {"step": 5, "minutes": 10, "temperature": None, "heat": "kleine"}]}, r) == 2
+    assert r.steps[2].description == "Die Kuchen im Backofen backen. Etwa 25 Minuten bei 200 °C (geschätzt)."
+    assert r.steps[3].description == "Tofu 5 Minuten anbraten." and r.steps[4].description == "Soße kochen. Etwa 10 Minuten bei kleiner Hitze (geschätzt)."
+    assert steps_without_time(r) == []
+    with pytest.raises(ValueError):
+        apply_times({"times": [{"step": 3, "minutes": 9999}]}, r)
+
+
+def test_same_ingredient_in_dough_and_topping():
+    r = bread()
+    r.groups[0].ingredients = [Ingredient("Kräuter", "10", "g"), Ingredient("Kräuter", "5", "g"), Ingredient("Mehl", "9", "g")]
+    assert uses(r, ["Mehl und Kräuter kneten.", "Backen.", "Mit Kräutern bestreuen."]) == [["10 g Kräuter", "9 g Mehl"], [], ["5 g Kräuter"]]
 
 
 def test_only_when_much_is_missing():
