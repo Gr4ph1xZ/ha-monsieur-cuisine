@@ -61,6 +61,7 @@ from .power import powered_off, restart, wait_for
 from .meals import get_plan, plan_meal, unplan_meal
 from .pantry import fill_index, get_stock, suggest_recipes, urgent
 from .mcbridge.shopping import learn, plan, suggestions
+from .mcbridge.wish import excluded, left_over, related
 from .mcbridge.translator import make_title
 from .mcbridge.edit import (
     ESTIMATED,
@@ -268,6 +269,36 @@ async def change_with_ai(old: Recipe, wish: str | None, entities: list[str], ask
             error = str(err) or "Die KI hat nicht rechtzeitig geantwortet"
             _LOGGER.warning("MC: Änderungsvorschlag von %s unbrauchbar: %s", entity_id, error)
     raise HomeAssistantError(f"Die KI hat keinen brauchbaren Vorschlag geliefert: {error}")
+
+
+async def apply_wish(recipe: Recipe, wish: str, entities: list[str], ask: Any) -> Recipe:
+    """Ein neu gelesenes Rezept vor dem Speichern nach Wunsch ändern und prüfen, ob Ausgeschlossenes wirklich weg ist."""
+    out = excluded(wish)
+    base = new = recipe
+    rest: list[str] = []
+    note = f" Wichtig: {', '.join(out)} darf nirgends mehr vorkommen, weder in den Zutaten noch in den Schritten oder im Titel. Ersetze es sinnvoll oder lass es weg." if out else ""
+    for _ in range(2):
+        try:
+            new = await change_with_ai(base, wish + note, entities, ask)
+        except HomeAssistantError:
+            if base is recipe:
+                raise
+            break  # der erste Vorschlag bleibt, der Rest steht in den Hinweisen
+        if not (rest := left_over(new, out)):
+            break
+        _LOGGER.info("MC: Nach dem Wunsch noch enthalten: %s", rest)
+        base = new
+    new.video_url, new.stills = recipe.video_url, recipe.stills
+    diff = [c for c in changes(recipe, new) if not c.startswith(("Beschreibung", "Schritt"))]
+    notes = [f"Angepasst: {wish}." + (f" {'; '.join(diff[:6])}." if diff else "")]
+    if not changes(recipe, new):
+        notes = [f"Der Wunsch „{wish}“ hat am Rezept nichts geändert. Bitte prüfen."]
+    if rest:
+        notes.append(f"Achtung, bitte prüfen: {', '.join(rest)} kommt im Rezept noch vor.")
+    if near := related(new, out):
+        notes.append(f"Noch enthalten: {', '.join(near)}.")
+    new.warnings = notes + recipe.warnings + new.warnings
+    return new
 
 
 async def suggest_change(client: Any, recipe_id: int, wish: str | None, entities: list[str], ask: Any) -> dict[str, Any]:

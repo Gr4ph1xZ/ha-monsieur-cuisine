@@ -36,6 +36,7 @@ from .const import (
     ATTR_DRY_RUN,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
+    ATTR_INSTRUCTION,
     ATTR_REQUEST,
     ATTR_RETURN_ERRORS,
     ATTR_SHOPPING,
@@ -70,7 +71,7 @@ from .cookidoo_fetch import cookidoo_headers_for_url
 from .cookidoo_http import ensure_cookidoo_view
 from .extras import Extras, ensure_extras
 from .appliances import move_air_fryer
-from .manage import ask_version, create_classic, estimate_amounts, estimate_times, preselected, put_on_list, register_manage_services
+from .manage import apply_wish, ask_version, create_classic, estimate_amounts, estimate_times, preselected, put_on_list, register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
@@ -91,6 +92,7 @@ from .mcbridge.article import find_linked_recipe, recipe_links, same_dish
 from .mcbridge.client import JwtAuth, McApiError, McClient
 from .mcbridge.models import Recipe
 from .mcbridge.pictures import build_best, build_check, build_pick, crops, landscape, parse_best, parse_check, parse_pick, sheets, small
+from .mcbridge.wish import find_wish, is_swap, split_link
 from .mcbridge.sources import fill_times, looks_merged
 
 _LOGGER = logging.getLogger(__name__)
@@ -115,6 +117,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Exclusive(ATTR_RECIPE, "quelle"): dict,
         vol.Exclusive(ATTR_TEXT, "quelle"): vol.All(cv.string, vol.Length(min=20, max=MAX_TEXT_INPUT)),
         vol.Exclusive(ATTR_REQUEST, "quelle"): vol.All(cv.string, vol.Length(min=3, max=MAX_TEXT_INPUT)),
+        vol.Optional(ATTR_INSTRUCTION): vol.All(cv.string, vol.Length(min=1, max=1000)),
         vol.Optional(ATTR_SHOPPING, default=False): cv.boolean,
         vol.Optional(ATTR_RECIPE_ID): vol.Coerce(int),
         vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean,
@@ -772,11 +775,15 @@ def _register_services(hass: HomeAssistant) -> None:
         account = _account(hass)
         client: McClient = account["client"]
 
-        url = call.data.get(ATTR_URL)
-        if not url and (link := re.search(r"https?://\S+", call.data.get(ATTR_REQUEST) or "")):
-            rest = call.data[ATTR_REQUEST].replace(link[0], "")
+        url, before, after = call.data.get(ATTR_URL), "", ""
+        if not url:
+            before, url, after = split_link(call.data.get(ATTR_REQUEST) or "")
             # Geteilter Beitrag mit ganzer Bildunterschrift: Der Text reicht
-            url = None if has_amounts(rest) else link[0].rstrip(".,;:)]\"'")
+            if has_amounts(f"{before} {after}") and not is_swap(after):
+                url = ""
+        if url and _is_cookidoo(url) and (call.data.get(ATTR_INSTRUCTION) or find_wish(before, after)):
+            raise HomeAssistantError("Cookidoo-Rezepte werden nie an eine KI geschickt, deshalb lässt sich hier kein Wunsch einarbeiten. "
+                                     "Bitte nur den Link einfügen und das Rezept danach selbst bearbeiten.")
         if url:
             session = async_get_clientsession(hass)
             headers = {
@@ -799,6 +806,9 @@ def _register_services(hass: HomeAssistant) -> None:
             recipe = from_schema_org(data)
         else:
             raise HomeAssistantError("Bitte 'url', 'text', 'request' oder 'recipe' angeben")
+
+        if wish := call.data.get(ATTR_INSTRUCTION) or (find_wish(before, after, recipe.title) if url else ""):
+            recipe = await apply_wish(recipe, wish, _ai_entities(hass, call.data.get(ATTR_AI_TASK)), lambda *a: _ask_ai(hass, *a))
 
         source = recipe
         if call.data[ATTR_DRY_RUN]:

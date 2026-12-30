@@ -17,6 +17,10 @@ send_recipe:
       selector:
         text:
           multiline: true
+    instruction:
+      example: ohne Paprika
+      selector:
+        text:
     add_to_shopping_list:
       default: false
       selector:
