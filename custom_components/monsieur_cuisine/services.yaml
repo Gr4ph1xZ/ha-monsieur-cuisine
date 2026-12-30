@@ -219,6 +219,19 @@ suggest_recipes:
       selector:
         boolean:
 
+add_to_pantry:
+  fields:
+    items:
+      required: true
+      example: "3 Tomaten, Milch bis 5.1."
+      selector:
+        text:
+          multiline: true
+    dry_run:
+      default: false
+      selector:
+        boolean:
+
 plan_meal:
   fields:
     date:

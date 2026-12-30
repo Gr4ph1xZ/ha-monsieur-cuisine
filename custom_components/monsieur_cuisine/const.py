@@ -88,6 +88,8 @@ SERVICE_WAKE = "wake_machine"
 CONF_MODE = "mode_entity"          # Wasserkocher: eigener Modus zum Aufkochen
 CONF_PANTRY = "pantry_list"        # Vorrat (todo.*), Fälligkeit = Ablaufdatum
 SERVICE_SUGGEST_RECIPES = "suggest_recipes"
+SERVICE_ADD_TO_PANTRY = "add_to_pantry"
+DATA_STOCK = "stock"
 ATTR_CATALOG = "catalog"
 DATA_CATALOG = "catalog_cache"
 APPLIANCE_NAMES = {"air_fryer": ("Heißluftfritteuse", "Air fryer"), "kettle": ("Wasserkocher", "Kettle"),

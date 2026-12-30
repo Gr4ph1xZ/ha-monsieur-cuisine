@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DATA_JOBS, DATA_LIVE, DOMAIN, LIVE_MODEL
+from .const import DATA_JOBS, DATA_LIVE, DATA_STOCK, DOMAIN, LIVE_MODEL
 from .entity import McLiveEntity
 from .mcbridge.steps import schritt_info
 
@@ -24,7 +24,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     coordinator = daten["coordinator"]
     live = daten[DATA_LIVE]
 
-    entities: list[SensorEntity] = [McOwnRecipes(coordinator, entry.entry_id), McJobs(hass.data[DOMAIN][DATA_JOBS], entry.entry_id)]
+    entities: list[SensorEntity] = [McOwnRecipes(coordinator, entry.entry_id), McJobs(hass.data[DOMAIN][DATA_JOBS], entry.entry_id),
+                                    McPantry(hass.data[DOMAIN][DATA_STOCK], entry.entry_id)]
 
     # Live-Werte nur für Geräte, deren Rahmen wir deuten können.
     for dev_id, dev in coordinator.data["devices"].items():
@@ -80,6 +81,31 @@ class McJobs(SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"jobs": self._jobs.view(), "done": self._jobs.done}
+
+
+class McPantry(SensorEntity):
+    """Wie viele Lebensmittel in den nächsten Tagen weg müssen, dazu der ganze Vorrat."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "pantry"
+    _attr_icon = "mdi:fridge-outline"
+    _attr_should_poll = False
+    _unrecorded_attributes = frozenset({"items", "list", "shopping_list"})
+
+    def __init__(self, stock, entry_id: str) -> None:
+        self._stock = stock
+        self._attr_unique_id = f"{entry_id}_pantry"
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._stock.listen(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> int | None:
+        return self._stock.soon if self._stock.entity else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._stock.attributes()
 
 
 class McLiveCookState(McLiveEntity, SensorEntity):

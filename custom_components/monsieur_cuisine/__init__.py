@@ -42,6 +42,7 @@ from .const import (
     ATTR_JOB_ID,
     ATTR_REQUEST,
     DATA_JOBS,
+    DATA_STOCK,
     SERVICE_REMOVE_JOB,
     SERVICE_RETRY,
     ATTR_RETURN_ERRORS,
@@ -78,6 +79,7 @@ from .cookidoo_http import ensure_cookidoo_view
 from .extras import Extras, ensure_extras
 from .appliances import move_air_fryer
 from .jobs import Jobs, ensure_jobs, set_stage
+from .stock import ensure_stock, register_stock_service
 from .manage import apply_wish, ask_version, create_classic, estimate_amounts, estimate_times, preselected, put_on_list, register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
@@ -116,6 +118,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     ensure_views(hass)
     await ensure_extras(hass)
     await ensure_jobs(hass)
+    await ensure_stock(hass)
     await async_ensure_card(hass)
     return True
 
@@ -250,6 +253,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _register_services(hass)
     hass.data[DOMAIN][DATA_JOBS].resume()
+    hass.data[DOMAIN][DATA_STOCK].attach()
+
+    async def options_changed(hass: HomeAssistant, _: ConfigEntry) -> None:
+        hass.data[DOMAIN][DATA_STOCK].attach()
+
+    entry.async_on_unload(entry.add_update_listener(options_changed))
     return True
 
 
@@ -961,5 +970,9 @@ def _register_services(hass: HomeAssistant) -> None:
         return bool(_seeing(hass, _ai_entities(hass, None))) and any(
             e.options.get(CONF_VIDEO_HELPER) for e in hass.config_entries.async_entries(DOMAIN))
 
+    async def ask_shelf_life(task: str, instructions: str) -> Any:
+        return await _ask_ai(hass, _ai_entities(hass, None)[0], task, instructions)
+
+    register_stock_service(hass, ask_shelf_life, lambda: bool(_ai_entities(hass, None)))
     register_manage_services(hass, _account, _ai_entities, _ask_ai, refresh_pictures, can_see,
                              lambda recipe_id, url: _keep_video(hass, recipe_id, url))
