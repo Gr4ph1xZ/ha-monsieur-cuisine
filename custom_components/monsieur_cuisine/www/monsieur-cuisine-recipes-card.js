@@ -39,6 +39,9 @@
       fry: (f, v) => `${f.name} einstellen${v}`, frySet: (v) => `Eingestellt${v}`, frying: "Wird eingestellt … Ist das Gerät nicht erreichbar, startet zuerst die Steckdose neu. Das kann anderthalb Minuten dauern.",
       ready: { air_fryer: "Ist der Korb gefüllt und eingesetzt?", kettle: "Ist genug Wasser drin und steht der Wasserkocher auf der Station?", oven: "Ist der Backofen leer und zu?", other: "Ist das Gerät bereit?" },
       volume: (x) => `Du brauchst ${x} Wasser.`, fryStart: "Jetzt starten", fryRuns: (n) => `${n} läuft.`, fryHand: "Bitte am Gerät starten.", guess: "Richtwert",
+      jobs: "In Arbeit", again: "Erneut versuchen", drop: "Entfernen", halt: "Abbrechen", dropSure: "Noch einmal tippen zum Abbrechen", failed: "Fehlgeschlagen",
+      queued: "Wird unten verarbeitet. Du kannst schon das nächste Rezept hinzufügen.", since: (n) => (n < 1 ? "gerade eben" : `seit ${n} Min.`),
+      stages: { waiting: "Wartet", reading: "Rezept wird gelesen", video: "Video wird ausgewertet", creating: "Rezept wird geschrieben", wish: "Änderungswunsch wird eingearbeitet", writing: "Mengen und Maschinenschritte werden geschrieben", saving: "Wird gespeichert" },
       wake: "Küchenmaschine wecken", waking: "Der Strom wird kurz unterbrochen, dann startet die Maschine. Das dauert etwa eine Minute …", awake: "Die Küchenmaschine ist bereit.",
       plan: "Einplanen", planTitle: "Essensplan", todayPlan: "Heute geplant", nothingToday: "Für heute ist nichts geplant.", nothingWeek: "In den nächsten Tagen ist nichts geplant.",
       addMeal: "Mahlzeit einplanen", which: "Für welchen Tag?", otherDay: "Anderer Tag", today: "Heute", tomorrow: "Morgen", meal: "Was gibt es?", mealHint: "Rezept suchen oder etwas anderes eintragen …",
@@ -95,6 +98,9 @@
       fry: (f, v) => `Set ${f.name}${v}`, frySet: (v) => `Set${v}`, frying: "Setting … If the appliance cannot be reached, its plug is restarted first. This can take a minute and a half.",
       ready: { air_fryer: "Is the basket filled and in place?", kettle: "Is there enough water, and is the kettle on its base?", oven: "Is the oven empty and closed?", other: "Is the appliance ready?" },
       volume: (x) => `You need ${x} of water.`, fryStart: "Start now", fryRuns: (n) => `${n} is running.`, fryHand: "Please start it at the device.", guess: "Estimate",
+      jobs: "In progress", again: "Try again", drop: "Remove", halt: "Cancel", dropSure: "Tap again to cancel", failed: "Failed",
+      queued: "Processing below. You can already add the next recipe.", since: (n) => (n < 1 ? "just now" : `for ${n} min`),
+      stages: { waiting: "Waiting", reading: "Reading the recipe", video: "Analysing the video", creating: "Writing the recipe", wish: "Applying your change", writing: "Writing amounts and machine steps", saving: "Saving" },
       wake: "Wake the machine", waking: "Power is cut briefly, then the machine starts. This takes about a minute …", awake: "The machine is ready.",
       plan: "Plan", planTitle: "Meal plan", todayPlan: "Planned today", nothingToday: "Nothing planned for today.", nothingWeek: "Nothing planned for the next days.",
       addMeal: "Plan a meal", which: "For which day?", otherDay: "Other day", today: "Today", tomorrow: "Tomorrow", meal: "What are you having?", mealHint: "Search a recipe or enter something else …",
@@ -136,6 +142,15 @@
       outline: 2px solid var(--primary-color); outline-offset: 1px; }
     .fry { margin: 8px 0; }
     .plan:not(:empty) { margin-bottom: 16px; }
+    .jobs { margin: 0 0 16px; }
+    .job { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; margin-top: 8px; border-radius: 12px; background: var(--secondary-background-color); border-left: 4px solid var(--primary-color); }
+    .job.failed { border-left-color: var(--error-color); }
+    .job > div { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+    .job .row { flex: 0 1 auto; margin: 0; }
+    .spin { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--divider-color); border-top-color: var(--primary-color); animation: spin 1s linear infinite; }
+    .waiting .spin { animation: none; border-top-color: var(--divider-color); }
+    @keyframes spin { to { transform: rotate(1turn); } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 4s; } }
     .meal { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--divider-color); }
     .meal > img, .meal > div:empty { flex: none; width: 56px; height: 44px; object-fit: cover; border-radius: 10px; background: var(--divider-color); }
     .meal.big > img { width: 92px; height: 72px; }
@@ -282,6 +297,7 @@
         this._build();
       }
       this._drawWake();
+      this._drawJobs();
       // Anzahl geändert (neues Rezept gesendet)? Dann Liste neu holen.
       const id = Object.keys(hass.entities || {}).find((e) => hass.entities[e].platform === "monsieur_cuisine"
         && hass.entities[e].translation_key === "own_recipes");
@@ -303,6 +319,9 @@
       this._planBox = h("div", { class: "plan" });
       this._wakeBox = h("div", { "aria-live": "polite" });
       this._cookBox = h("div");
+      this._jobBox = h("div", { "aria-live": "polite" });
+      this._jobsSeen = undefined;
+      this._mine = this._mine || new Map();
       this._chips = h("div", { class: "chips" });
       this._search = h("input", { type: "search", placeholder: t.searchIngr, "aria-label": t.searchIngr, style: "margin-bottom:12px",
         oninput: (e) => { this._query = e.target.value.trim().toLowerCase(); this._draw(); } });
@@ -314,6 +333,7 @@
             h("button", { class: "icon", title: t.reload, "aria-label": t.reload, onclick: () => this._load() }, "↻")),
           this._resume, this._wakeBox, this._planBox,
           this._config?.add === false || only ? "" : this._addForm(),
+          only ? "" : this._jobBox,
           only ? "" : this._cookBox,
           only ? "" : this._search,
           only ? "" : this._chips,
@@ -378,6 +398,51 @@
           this._wakeBox.prepend(this._error(err));
         }
       } }, h("ha-icon", { icon: "mdi:power", "aria-hidden": "true" }), " ", this._t.wake))] : []));
+    }
+
+    // --- Rezepte in Arbeit ----------------------------------------------------
+    _drawJobs(force) {
+      const t = this._t;
+      const id = Object.keys(this._hass.entities || {}).find((e) => this._hass.entities[e].platform === "monsieur_cuisine"
+        && this._hass.entities[e].translation_key === "jobs");
+      const state = id && this._hass.states[id];
+      if (!this._jobBox || (state === this._jobsSeen && !force)) return;
+      this._jobsSeen = state;
+      const jobs = state?.attributes?.jobs || [];
+      for (const d of state?.attributes?.done || []) {
+        if (!this._mine.has(d.id)) continue;
+        const shop = this._mine.get(d.id);
+        this._mine.delete(d.id);
+        this._finished?.(d, shop);
+      }
+      const act = (service, job, text, cls, sure) => h("button", { class: cls, onclick: async (e) => {
+        const b = e.currentTarget;
+        if (sure && !b.classList.contains("danger")) {
+          b.classList.add("danger");
+          b.textContent = sure;
+          setTimeout(() => { b.classList.remove("danger"); b.textContent = text; }, 4000);
+          return;
+        }
+        b.disabled = true;
+        try {
+          await this._hass.callWS({ type: "call_service", domain: "monsieur_cuisine", service, service_data: { job_id: job.id } });
+          if (service === "retry_job") this._mine.set(job.id, false);
+        } catch (err) {
+          b.disabled = false;
+          b.closest(".job").append(this._error(err));
+        }
+      } }, text);
+      this._jobBox.replaceChildren(...(jobs.length ? [h("div", { class: "jobs" }, h("h3", { style: "margin:0" }, t.jobs), ...jobs.map((j) => {
+        const failed = j.state === "failed";
+        const minutes = Math.floor((Date.now() - new Date(j.since)) / 60e3);
+        return h("div", { class: `job ${j.state}` }, failed ? h("ha-icon", { icon: "mdi:alert-circle-outline", "aria-hidden": "true" }) : h("span", { class: "spin", "aria-hidden": "true" }),
+          h("div", {}, h("strong", {}, j.title), h("div", { class: "muted" }, failed ? `${t.failed}: ${j.error}`
+            : `${t.stages[j.state === "waiting" ? "waiting" : j.stage] || t.stages.reading} · ${t.since(minutes)}`)),
+          h("div", { class: "row" }, failed && act("retry_job", j, t.again, "main"),
+            j.stage !== "saving" && act("remove_job", j, failed ? t.drop : t.halt, "", failed ? "" : t.dropSure)));
+      }))] : []));
+      clearTimeout(this._jobTimer);
+      if (jobs.some((j) => j.state !== "failed")) this._jobTimer = setTimeout(() => this.isConnected && !this._jobBox.querySelector(".danger") && this._drawJobs(true), 20000);
     }
 
     // --- Essensplan ----------------------------------------------------------
@@ -601,24 +666,28 @@
         const request = text.value.trim();
         if (request.length < 3) { text.focus(); return; }
         [go, mic, text, tick].forEach((e) => { e.disabled = true; });
-        say("", t.creating);
         try {
-          const res = await this._call("send_recipe", { request });
-          const shop = tick.checked;
+          const job = await this._call("send_recipe", { request, background: true });
+          this._mine.set(job.job_id, tick.checked);
           text.value = "";
           tick.checked = false;
-          say("", h("strong", {}, `„${res.title}“ `), t.created,
-            ...(res.warnings || []).map((w) => h("div", { class: "muted", style: "margin-top:6px" }, w)),
-            h("div", { class: "row" }, h("button", { onclick: () => this._open({ id: res.recipe_id, title: res.title }) }, t.open)));
-          this._load();
-          // Auswahl statt alles: nicht dazwischenfunken, wenn gerade etwas offen ist
-          if (shop && !this._dialog.open) this._shop({ id: res.recipe_id, title: res.title });
+          say("", t.queued);
+          this._drawJobs(true);
         } catch (err) {
           box.replaceChildren(this._error(err));
         } finally {
           [go, mic, text, tick].forEach((e) => { e.disabled = false; });
         }
       } }, t.create);
+      this._finished = (res, shop) => {
+        say("", h("strong", {}, `„${res.title}“ `), t.created,
+          ...(res.warnings || []).map((w) => h("div", { class: "muted", style: "margin-top:6px" }, w)),
+          h("div", { class: "row" }, h("button", { onclick: () => this._open({ id: res.recipe_id, title: res.title }) }, t.open),
+            shop && h("button", { onclick: () => this._shop({ id: res.recipe_id, title: res.title }) }, t.toList)));
+        this._load();
+        // Auswahl statt alles: nicht dazwischenfunken, wenn gerade etwas offen ist
+        if (shop && !this._dialog.open) this._shop({ id: res.recipe_id, title: res.title });
+      };
       this._updateForm = () => {
         const f = this._features;
         label.style.display = f.shopping_list ? "" : "none";
@@ -1048,8 +1117,8 @@
       });
     }
 
-    disconnectedCallback() { clearTimeout(this._tick); clearTimeout(this._again); }
-    connectedCallback() { if (this._list) this._clock(); }
+    disconnectedCallback() { clearTimeout(this._tick); clearTimeout(this._again); clearTimeout(this._jobTimer); }
+    connectedCallback() { if (this._list) { this._clock(); if (this._hass) this._drawJobs(true); } }
 
     // --- Einkaufsliste: erst auswählen, dann eintragen -----------------------
     async _shop(item) {
