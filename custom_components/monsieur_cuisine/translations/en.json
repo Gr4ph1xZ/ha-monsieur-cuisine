@@ -96,6 +96,9 @@
       },
       "jobs": {
         "name": "Recipes in progress"
+      },
+      "pantry": {
+        "name": "Use soon"
       }
     },
     "todo": {
@@ -373,6 +376,20 @@
         "job_id": {
           "name": "Job ID",
           "description": "From the attribute “jobs” of the sensor “Recipes in progress”."
+        }
+      }
+    },
+    "add_to_pantry": {
+      "name": "Add to pantry",
+      "description": "Adds food to the pantry list and estimates how long it keeps. A date in the text takes precedence.",
+      "fields": {
+        "items": {
+          "name": "Food",
+          "description": "Separate several with commas, with a date if you like: “3 tomatoes, milk until 5.1.”"
+        },
+        "dry_run": {
+          "name": "Preview only",
+          "description": "Return the estimate without adding anything."
         }
       }
     }

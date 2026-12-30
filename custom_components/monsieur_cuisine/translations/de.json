@@ -96,6 +96,9 @@
       },
       "jobs": {
         "name": "Rezepte in Arbeit"
+      },
+      "pantry": {
+        "name": "Bald aufbrauchen"
       }
     },
     "todo": {
@@ -373,6 +376,20 @@
         "job_id": {
           "name": "Auftragsnummer",
           "description": "Aus dem Attribut „jobs“ des Sensors „Rezepte in Arbeit“."
+        }
+      }
+    },
+    "add_to_pantry": {
+      "name": "In den Vorrat eintragen",
+      "description": "Trägt Lebensmittel in die Vorratsliste ein und schätzt, wie lange sie halten. Ein Datum im Text geht vor.",
+      "fields": {
+        "items": {
+          "name": "Lebensmittel",
+          "description": "Mehrere mit Komma trennen, gern mit Datum: „3 Tomaten, Milch bis 5.1.“"
+        },
+        "dry_run": {
+          "name": "Nur ansehen",
+          "description": "Schätzung zurückgeben, nichts eintragen."
         }
       }
     }
