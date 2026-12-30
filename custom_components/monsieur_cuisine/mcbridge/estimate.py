@@ -153,6 +153,23 @@ def gaps(new: Recipe, base: Recipe | None = None) -> list[str]:
     return out + [f"in Schritt {n} fehlt die {'Zeit' if time else 'Temperatur'}" for n, (time, _) in _lacks(new).items()]
 
 
+# Löffel je Gramm Gericht: etwa 1 % Salz, 0,2 % Pfeffer
+_SEASONING = {"salz": 550, "pfeffer": 1000}
+
+
+def _mild(name: str, value: tuple[str, str], items: list[Ingredient]) -> tuple[str, str]:
+    """Geschätztes Salz und Pfeffer nach der Menge des Gerichts begrenzen: Nachwürzen geht, entsalzen nicht."""
+    per_spoon = _SEASONING.get(_plain(name).split()[-1] if name else "")
+    if not per_spoon or value[1] not in ("TL", "EL", "g"):
+        return value
+    total = sum(float(i.amount.replace(",", ".")) for i in items if i.unit == "g" and re.fullmatch(r"\d+(?:[.,]\d+)?", i.amount))
+    spoons = float(value[0].replace(",", ".")) * {"TL": 1, "EL": 3, "g": 0.2}[value[1]]
+    if not total or spoons <= total / per_spoon * 1.2:
+        return value
+    limit = int(total / per_spoon * 4) / 4
+    return (f"{limit:g}".replace(".", ","), "TL") if limit else ("1" if total < 150 else "2", "Prise")
+
+
 def _marked(name: str) -> str:
     return name if ESTIMATED in name else f"{name} ({ESTIMATED})"
 
@@ -171,7 +188,10 @@ def apply_estimate(answer: Any, r: Recipe) -> int:
     if any(n not in found for n, i in enumerate(items) if id(i) in needed):
         raise ValueError("Es fehlt noch eine Menge")
     for n, (amount, unit) in found.items():
-        items[n].amount, items[n].unit, items[n].name = amount, unit, _marked(items[n].name)
+        items[n].amount, items[n].unit = amount, unit
+    for n, value in found.items():
+        items[n].amount, items[n].unit = _mild(items[n].name, value, items)
+        items[n].name = _marked(items[n].name)
 
     everything = len(found) * 2 >= len(items)
     text = _plain(" ".join(f"{s.title} {s.description}" for s in r.steps))
@@ -192,7 +212,7 @@ def apply_estimate(answer: Any, r: Recipe) -> int:
             continue
         if any(re.search(rf"{_plain(name)}\b", _plain(i.name)) for i in items) or re.search(rf"{_plain(name)}\b", text):
             continue
-        s = r.steps[number - 1]
+        s, value = r.steps[number - 1], _mild(name, value, items)
         added = f"{s.description or s.title} Dazu {' '.join(x for x in value if x)} {name} ({ESTIMATED})."
         if len(added) <= 240 and r.groups:
             s.description = added
