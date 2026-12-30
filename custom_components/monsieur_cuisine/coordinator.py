@@ -116,6 +116,7 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
         self.device_model: str | None = None
         self.last_event: datetime | None = None
         self._fremde_modelle: set[str] = set()
+        self.presence: Any = None  # weiß, ob die Maschine aus ist
 
     @callback
     def async_start(self) -> None:
@@ -131,6 +132,12 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
             with suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
+
+    async def async_reconnect(self) -> None:
+        """Sofort neu verbinden, z. B. weil die Maschine gerade eingeschaltet wurde."""
+        await self.async_stop()
+        self._auth.access_token = None  # nach einer Pause ist der Token meist abgelaufen
+        self.async_start()
 
     @property
     def stale(self) -> bool:

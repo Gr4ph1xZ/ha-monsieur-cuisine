@@ -85,6 +85,8 @@ class McLivePreheat(McLiveEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
+        if self.asleep:
+            return False
         return None if self.status is None else self.status.is_preheat
 
 
@@ -101,6 +103,8 @@ class McLiveScale(McLiveEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
+        if self.asleep:
+            return False
         if (st := self.status) is None:
             return None
         return bool(st.scale_active) or st.cook_mode == "waage"

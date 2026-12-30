@@ -79,6 +79,7 @@ from .cookidoo_http import ensure_cookidoo_view
 from .extras import Extras, ensure_extras
 from .appliances import move_air_fryer
 from .jobs import Jobs, ensure_jobs, set_stage
+from .presence import Presence
 from .stock import ensure_stock, register_stock_service
 from .manage import apply_wish, ask_version, create_classic, estimate_amounts, estimate_times, preselected, put_on_list, register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
@@ -244,6 +245,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # darf die Einrichtung nicht aufhalten: schlägt der Strom fehl, bleiben nur
     # die Live-Entitäten unbestimmt.
     live = McLiveCoordinator(hass, entry, auth, client)
+    live.presence = Presence(hass, entry, live, coordinator)
     live.async_start()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
@@ -251,12 +253,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         DATA_ACCOUNT: account, DATA_LIVE: live,
     }
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    live.presence.start()
+    entry.async_on_unload(live.presence.stop)
     _register_services(hass)
     hass.data[DOMAIN][DATA_JOBS].resume()
     hass.data[DOMAIN][DATA_STOCK].attach()
 
     async def options_changed(hass: HomeAssistant, _: ConfigEntry) -> None:
         hass.data[DOMAIN][DATA_STOCK].attach()
+        live.presence.attach()
 
     entry.async_on_unload(entry.add_update_listener(options_changed))
     return True

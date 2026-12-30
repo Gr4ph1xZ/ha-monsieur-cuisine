@@ -118,6 +118,8 @@ class McLiveCookState(McLiveEntity, SensorEntity):
 
     @property
     def native_value(self) -> str | None:
+        if self.asleep:
+            return "off"
         if (st := self.status) is None:
             return None
         return st.command_type or None
@@ -170,6 +172,8 @@ class McLiveSpeed(McLiveEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
+        if self.asleep:
+            return 0
         return None if self.status is None else self.status.speed
 
     @property
@@ -192,6 +196,8 @@ class McLiveRemaining(McLiveEntity, SensorEntity):
 
     @property
     def native_value(self) -> int | None:
+        if self.asleep:
+            return 0
         if (st := self.status) is None:
             return None
         if st.is_countdown is False:
@@ -227,6 +233,8 @@ class McLiveMode(McLiveEntity, SensorEntity):
 
     @property
     def native_value(self) -> str | None:
+        if self.asleep:
+            return "ausgeschaltet"
         if (st := self.status) is None:
             return None
         return st.device_mode or st.cook_mode

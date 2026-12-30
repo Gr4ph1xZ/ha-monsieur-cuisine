@@ -49,7 +49,8 @@ class McLiveEntity(CoordinatorEntity[McLiveCoordinator]):
     bekannten Gerät und nicht an einem zweiten.
 
     ``available`` deckt nur den Verbindungsfall ab: Solange überhaupt ein
-    aktueller Live-Status vorliegt, gilt die Entität als verfügbar. Fehlt ein
+    aktueller Live-Status vorliegt oder die Maschine sicher aus ist, gilt die
+    Entität als verfügbar. Fehlt ein
     einzelner Wert (etwa die Ist-Temperatur, wenn nicht geheizt wird), liefert
     die Entität ``None`` – also „unbekannt" statt „nicht verfügbar".
     """
@@ -63,11 +64,15 @@ class McLiveEntity(CoordinatorEntity[McLiveCoordinator]):
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_id)})
 
     @property
+    def asleep(self) -> bool:
+        return bool(self.coordinator.presence and self.coordinator.presence.asleep)
+
+    @property
     def status(self) -> DeviceLiveStatus | None:
-        return self.coordinator.data
+        return None if self.asleep else self.coordinator.data
 
     @property
     def available(self) -> bool:
         # Das Gerät schaltet sich nach dem Kochen selbst ab; dann kommt nichts
         # mehr und der letzte Wert wäre irgendwann irreführend.
-        return self.coordinator.data is not None and not self.coordinator.stale
+        return self.asleep or self.coordinator.data is not None and not self.coordinator.stale

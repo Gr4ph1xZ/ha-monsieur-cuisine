@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
@@ -19,13 +19,16 @@ RELOAD_AFTER = (35, 70)
 _POLL = 1.0
 
 
-def _watt(hass: HomeAssistant, meter: str) -> float | None:
-    state = hass.states.get(meter) if meter else None
+def watt(state: State | None) -> float | None:
     try:
         value = float(state.state) if state else None
     except ValueError:
         return None
-    return value * 1000 if value is not None and state.attributes.get("unit_of_measurement") == "kW" else value
+    return value * 1000 if value is not None and state is not None and state.attributes.get("unit_of_measurement") == "kW" else value
+
+
+def _watt(hass: HomeAssistant, meter: str) -> float | None:
+    return watt(hass.states.get(meter) if meter else None)
 
 
 def powered_off(hass: HomeAssistant, meter: str, seen: datetime | None = None) -> bool:
@@ -36,7 +39,7 @@ def powered_off(hass: HomeAssistant, meter: str, seen: datetime | None = None) -
     """
     if seen and (state := hass.states.get(meter)) and seen > state.last_reported:
         return False
-    return (watt := _watt(hass, meter)) is not None and watt < ON_WATT
+    return (power := _watt(hass, meter)) is not None and power < ON_WATT
 
 
 async def restart(hass: HomeAssistant, plug: str, meter: str, name: str) -> None:
@@ -44,8 +47,8 @@ async def restart(hass: HomeAssistant, plug: str, meter: str, name: str) -> None
     state = hass.states.get(plug)
     if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
         raise HomeAssistantError(f"{name}: Die Steckdose ist auch nicht erreichbar.")
-    if (watt := _watt(hass, meter)) is not None and watt > BUSY_WATT:
-        raise HomeAssistantError(f"{name} ist nicht erreichbar, zieht aber {watt:.0f} Watt und arbeitet wohl gerade. Deshalb bleibt der Strom an.")
+    if (power := _watt(hass, meter)) is not None and power > BUSY_WATT:
+        raise HomeAssistantError(f"{name} ist nicht erreichbar, zieht aber {power:.0f} Watt und arbeitet wohl gerade. Deshalb bleibt der Strom an.")
 
     async def switch(on: bool) -> None:
         await hass.services.async_call("homeassistant", "turn_on" if on else "turn_off", {"entity_id": plug}, blocking=True)
