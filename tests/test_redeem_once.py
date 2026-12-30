@@ -106,7 +106,7 @@ ZAEHLER = Zaehler()
 def _load_config_flow():
     vol = _stub("voluptuous", Schema=lambda *a, **k: None, Required=lambda *a, **k: None)
     _stub("homeassistant")
-    _stub("homeassistant.config_entries", OptionsFlow=object, ConfigFlow=FakeConfigFlow, ConfigFlowResult=dict,
+    _stub("homeassistant.config_entries", OptionsFlow=object, ConfigSubentryFlow=object, SubentryFlowResult=dict, ConfigFlow=FakeConfigFlow, ConfigFlowResult=dict,
           ConfigEntry=object)
     _stub("homeassistant.core", callback=lambda f: f)
     _stub("homeassistant.helpers", selector=types.SimpleNamespace())
