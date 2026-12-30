@@ -4,6 +4,14 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.22.1] – 2026-12-30
+### Fixed
+- Recipes that already contain machine settings, such as those from Cookidoo, read cleanly now: ingredients the steps abbreviate (“Weizen” for “Weizenkörner”, “Öl” for “Olivenöl”) get their own weighing step in the right place, and what was just weighed in is no longer to be added again in the next step.
+- The symbol for the dough setting is understood, so kneading steps get their time and speed.
+- Steps are named after what the machine does (“Weizen mahlen”), not after pushing things down with the spatula.
+- No air fryer button for steps in which the oven is only preheated while dough rests.
+- Fractions such as ½ and ¼ are recognised on pages that write them as HTML codes.
+
 ## [0.22.0] – 2026-12-30
 ### Added
 - **Recipes in progress**: the card shows live what is waiting, being read, changed or saved. You can add the next recipe right away; two are processed at the same time. Finished recipes leave the list, failed ones stay with the reason and can be retried or removed. Running ones can be cancelled. The list survives a restart of Home Assistant.
