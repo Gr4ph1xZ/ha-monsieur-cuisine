@@ -36,8 +36,14 @@
       cook: "Kochanleitung starten", resume: "Weiterkochen", ready2: "Alles bereitlegen", start: "Los geht’s", next: "Weiter", prev: "Zurück",
       finish: "Fertig", done: "Guten Appetit!", doneHint: "Alle Schritte sind geschafft.", of: "von", quit: "Kochmodus beenden", need: "Dafür brauchst du",
       timer: "Timer", timerDone: "Zeit ist um", stopIt: "Ausschalten", cancelTimer: "Timer abbrechen", h: "Std.", sec: "Sek.",
-      fry: (f) => `Fritteuse einstellen: ${f.temperature} °C, ${f.minutes} Min.`, frySet: (f) => `Eingestellt: ${f.temperature} °C, ${f.minutes} Min.`, frying: "Die Fritteuse wird eingestellt …",
-      fryCheck: "Ist der Korb gefüllt und eingesetzt?", fryStart: "Jetzt starten", fryRuns: "Die Fritteuse läuft.", fryHand: "Bitte am Gerät starten.", guess: "Richtwert",
+      fry: (f, v) => `${f.name} einstellen${v}`, frySet: (v) => `Eingestellt${v}`, frying: "Wird eingestellt … Ist das Gerät nicht erreichbar, startet zuerst die Steckdose neu. Das kann anderthalb Minuten dauern.",
+      ready: { air_fryer: "Ist der Korb gefüllt und eingesetzt?", kettle: "Ist genug Wasser drin und steht der Wasserkocher auf der Station?", oven: "Ist der Backofen leer und zu?", other: "Ist das Gerät bereit?" },
+      volume: (x) => `Du brauchst ${x} Wasser.`, fryStart: "Jetzt starten", fryRuns: (n) => `${n} läuft.`, fryHand: "Bitte am Gerät starten.", guess: "Richtwert",
+      wake: "Küchenmaschine wecken", waking: "Der Strom wird kurz unterbrochen, dann startet die Maschine. Das dauert etwa eine Minute …", awake: "Die Küchenmaschine ist bereit.",
+      plan: "Einplanen", planTitle: "Essensplan", todayPlan: "Heute geplant", nothingToday: "Für heute ist nichts geplant.", nothingWeek: "In den nächsten Tagen ist nichts geplant.",
+      addMeal: "Mahlzeit einplanen", which: "Für welchen Tag?", otherDay: "Anderer Tag", today: "Heute", tomorrow: "Morgen", meal: "Was gibt es?", mealHint: "Rezept suchen oder etwas anderes eintragen …",
+      mealOnly: "Rezept suchen …", asText: (x) => `„${x}“ eintragen`, planned: (d) => `Eingeplant für ${d}.`, synced: "Steht auch im Wochenplaner der Küchenmaschine.", planning: "Wird eingeplant …",
+      unplan: "Aus dem Plan nehmen", unplanSure: "Noch einmal tippen zum Entfernen", cookNow: "Kochen",
       machine: "Küchenmaschine", classic: "Klassisch", version: "Version",
       versions: "Zweite Version erstellen", versionsHint: "Dieses Rezept gibt es erst in einer Version.",
       versionsAgain: "Klassische Version erneuern", outdated: "Die Zutaten wurden geändert, die klassische Version passt vielleicht nicht mehr.",
@@ -80,8 +86,14 @@
       cook: "Start cooking guide", resume: "Continue cooking", ready2: "Get everything ready", start: "Let’s go", next: "Next", prev: "Back",
       finish: "Finish", done: "Enjoy your meal!", doneHint: "All steps are done.", of: "of", quit: "Leave cooking mode", need: "You need",
       timer: "Timer", timerDone: "Time is up", stopIt: "Turn off", cancelTimer: "Cancel timer", h: "h", sec: "sec",
-      fry: (f) => `Set air fryer: ${f.temperature} °C, ${f.minutes} min`, frySet: (f) => `Set: ${f.temperature} °C, ${f.minutes} min`, frying: "Setting the air fryer …",
-      fryCheck: "Is the basket filled and in place?", fryStart: "Start now", fryRuns: "The air fryer is running.", fryHand: "Please start it at the device.", guess: "Estimate",
+      fry: (f, v) => `Set ${f.name}${v}`, frySet: (v) => `Set${v}`, frying: "Setting … If the appliance cannot be reached, its plug is restarted first. This can take a minute and a half.",
+      ready: { air_fryer: "Is the basket filled and in place?", kettle: "Is there enough water, and is the kettle on its base?", oven: "Is the oven empty and closed?", other: "Is the appliance ready?" },
+      volume: (x) => `You need ${x} of water.`, fryStart: "Start now", fryRuns: (n) => `${n} is running.`, fryHand: "Please start it at the device.", guess: "Estimate",
+      wake: "Wake the machine", waking: "Power is cut briefly, then the machine starts. This takes about a minute …", awake: "The machine is ready.",
+      plan: "Plan", planTitle: "Meal plan", todayPlan: "Planned today", nothingToday: "Nothing planned for today.", nothingWeek: "Nothing planned for the next days.",
+      addMeal: "Plan a meal", which: "For which day?", otherDay: "Other day", today: "Today", tomorrow: "Tomorrow", meal: "What are you having?", mealHint: "Search a recipe or enter something else …",
+      mealOnly: "Search a recipe …", asText: (x) => `Enter “${x}”`, planned: (d) => `Planned for ${d}.`, synced: "Also in the weekly planner of the machine.", planning: "Planning …",
+      unplan: "Remove from plan", unplanSure: "Tap again to remove", cookNow: "Cook",
       machine: "Machine", classic: "Classic", version: "Version",
       versions: "Create second version", versionsHint: "This recipe has only one version so far.",
       versionsAgain: "Renew classic version", outdated: "The ingredients have changed, the classic version may no longer fit.",
@@ -111,6 +123,16 @@
     button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
       outline: 2px solid var(--primary-color); outline-offset: 1px; }
     .fry { margin: 8px 0; }
+    .plan:not(:empty) { margin-bottom: 16px; }
+    .meal { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--divider-color); }
+    .meal > img, .meal > div:empty { flex: none; width: 56px; height: 44px; object-fit: cover; border-radius: 10px; background: var(--divider-color); }
+    .meal.big > img { width: 92px; height: 72px; }
+    .meal .name { flex: 1; min-width: 0; text-align: left; background: none; border-color: transparent; padding: 6px 4px; overflow-wrap: anywhere; }
+    .meal.big .name { font-size: 1.1rem; font-weight: 500; }
+    .meal .when { flex: none; width: 84px; color: var(--secondary-text-color); font-size: .9rem; }
+    .meal > button:not(.name) { flex: none; }
+    .days { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+    .days button { min-height: 56px; }
     .guide .fry button { font-size: 1.1em; min-height: 56px; }
     button:disabled { opacity: .5; cursor: default; }
     button.main { background: var(--primary-color); border-color: transparent; color: var(--text-primary-color, #fff); }
@@ -233,6 +255,7 @@
       const lang = (hass.locale?.language || hass.language || "en").startsWith("de") ? "de" : "en";
       this._t = TEXT[lang];
       if (!this._list) this._build();
+      this._drawWake();
       // Anzahl geändert (neues Rezept gesendet)? Dann Liste neu holen.
       const id = Object.keys(hass.entities || {}).find((e) => hass.entities[e].platform === "monsieur_cuisine"
         && hass.entities[e].translation_key === "own_recipes");
@@ -240,6 +263,8 @@
       if (this._recipes === null || (count !== this._count && !["unknown", "unavailable", undefined].includes(count))) {
         this._count = count;
         this._load();
+      } else if (this._planAt && !this._dialog.open && (Date.now() - this._planAt > 15 * 60e3 || new Date(this._planAt).getDate() !== new Date().getDate())) {
+        this._loadPlan();  // auch auf Wandtablets, die nie neu laden, stimmt "heute"
       }
     }
 
@@ -249,16 +274,19 @@
       this._list = h("div", { class: "grid" });
       this._dialog = h("dialog", { onclose: () => { this._run++; this._dialog.replaceChildren(); this._leave(); } });
       this._resume = h("div");
+      this._planBox = h("div", { class: "plan" });
+      this._wakeBox = h("div", { "aria-live": "polite" });
+      const only = ["plan", "today"].includes(this._config?.show);
       this.shadowRoot.append(
         h("style", { textContent: CSS }),
         h("ha-card", {},
-          h("div", { class: "head" }, h("h2", {}, this._config?.title || t.title),
+          h("div", { class: "head" }, h("h2", {}, this._config?.title || (this._config?.show === "today" ? t.todayPlan : only ? t.planTitle : t.title)),
             h("button", { class: "icon", title: t.reload, "aria-label": t.reload, onclick: () => this._load() }, "↻")),
-          this._resume,
-          this._config?.add === false ? "" : this._addForm(),
-          h("input", { type: "search", placeholder: t.search, "aria-label": t.search, style: "margin-bottom:12px",
+          this._resume, this._wakeBox, this._planBox,
+          this._config?.add === false || only ? "" : this._addForm(),
+          only ? "" : h("input", { type: "search", placeholder: t.search, "aria-label": t.search, style: "margin-bottom:12px",
             oninput: (e) => { this._query = e.target.value.trim().toLowerCase(); this._draw(); } }),
-          this._status, this._list),
+          this._status, only ? "" : this._list),
         this._dialog);
       this._restore();
     }
@@ -280,11 +308,142 @@
         this._recipes = res.recipes;
         this._features = res.features || {};
         this._updateForm?.();
+        this._drawWake();
         this._status.replaceChildren();
         this._draw();
+        await this._loadPlan();
       } catch (err) {
         this._status.replaceChildren(this._error(err));
       }
+    }
+
+    // Knopf nur, solange die Maschine schläft und ihre Steckdose bekannt ist
+    _asleep() {
+      const id = Object.keys(this._hass.entities || {}).find((e) => this._hass.entities[e].platform === "monsieur_cuisine"
+        && this._hass.entities[e].translation_key === "cloud_connection");
+      return id && this._hass.states[id]?.state === "off";
+    }
+
+    _drawWake() {
+      const show = Boolean(this._features?.wake && this._asleep());
+      if (this._waking || show === this._wakeShown) return;
+      this._wakeShown = show;
+      this._wakeBox.replaceChildren(...(show ? [h("div", { class: "row", style: "margin:0 0 16px" }, h("button", { onclick: async () => {
+        this._waking = true;
+        this._wakeBox.replaceChildren(h("div", { class: "msg", style: "margin:0 0 16px" }, this._t.waking));
+        try {
+          await this._call("wake_machine");
+          this._wakeBox.replaceChildren(h("div", { class: "msg", role: "status", style: "margin:0 0 16px" }, this._t.awake));
+          setTimeout(() => { this._waking = false; this._wakeShown = null; this._drawWake(); }, 8000);
+        } catch (err) {
+          this._waking = false;
+          this._wakeShown = null;
+          this._drawWake();
+          this._wakeBox.prepend(this._error(err));
+        }
+      } }, h("ha-icon", { icon: "mdi:power", "aria-hidden": "true" }), " ", this._t.wake))] : []));
+    }
+
+    // --- Essensplan ----------------------------------------------------------
+    async _loadPlan() {
+      if (this._config?.show === "recipes") return;
+      this._planAt = Date.now();
+      try { this._drawPlan(await this._call("get_meal_plan", { days: 7 })); } catch (err) { this._planBox.replaceChildren(this._error(err)); }
+    }
+
+    // "2027-01-02" → "Sa., 2. Jan."; heute und morgen als Wort
+    _day(iso) {
+      const t = this._t;
+      const [y, m, d] = iso.split("-").map(Number);
+      const now = new Date();
+      const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+      return days === 0 ? t.today : days === 1 ? t.tomorrow
+        : new Date(y, m - 1, d).toLocaleDateString(this._hass.locale?.language || "de", { weekday: "short", day: "numeric", month: "short" });
+    }
+
+    _iso(offset) {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    _drawPlan(plan) {
+      const t = this._t;
+      this._plan = plan;
+      const today = plan.meals.filter((m) => m.date <= this._iso(0));
+      const later = this._config?.show === "today" ? [] : plan.meals.filter((m) => m.date > this._iso(0) && m.date <= this._iso(6));
+      const row = (m, big) => {
+        const own = this._recipes?.find((r) => r.id === m.recipe_id);
+        const off = m.id && h("button", { class: "icon", title: t.unplan, "aria-label": `${t.unplan}: ${m.title}`, onclick: async (e) => {
+          const b = e.currentTarget;
+          if (!b.classList.contains("danger")) {  // zweites Tippen bestätigt
+            b.classList.add("danger");
+            b.title = t.unplanSure;
+            b.setAttribute("aria-label", t.unplanSure);
+            setTimeout(() => { b.classList.remove("danger"); b.title = t.unplan; b.setAttribute("aria-label", `${t.unplan}: ${m.title}`); }, 4000);
+            return;
+          }
+          b.disabled = true;
+          try { this._drawPlan(await this._call("unplan_meal", { meal_id: m.id })); } catch (err) { this._planBox.prepend(this._error(err)); b.disabled = false; }
+        } }, "✕");
+        const open = (cook) => this._open(own || { id: m.recipe_id, title: m.title }, [], cook);
+        return h("div", { class: `meal${big ? " big" : ""}` },
+          !big && h("div", { class: "when" }, this._day(m.date)),
+          (own?.image || m.image) && picture(own?.image || m.image, ""),
+          m.recipe_id ? h("button", { class: "name", onclick: () => open(false) }, m.title, m.minutes > 0 && h("div", { class: "muted" }, `${m.minutes} ${t.min}`)) : h("div", { class: "name" }, m.title),
+          big && m.recipe_id && h("button", { class: "main", onclick: () => open(true) }, t.cookNow), off);
+      };
+      this._planBox.replaceChildren(...[
+        this._config?.show !== "today" && h("h3", { style: "margin-top:0" }, t.todayPlan),
+        ...(today.length ? today.map((m) => row(m, true)) : [h("div", { class: "muted" }, t.nothingToday)]),
+        ...later.map((m) => row(m, false)),
+        h("div", { class: "row", style: "margin-top:10px" }, h("button", { onclick: () => this._planMeal() }, `+ ${t.addMeal}`))].filter(Boolean));
+    }
+
+    // Sieben Tage zum Antippen, dazu ein Datumsfeld
+    _days(pick) {
+      const t = this._t;
+      const other = h("input", { type: "date", min: this._iso(0), "aria-label": t.otherDay, onchange: (e) => e.target.value && pick(e.target.value) });
+      return h("div", {}, h("div", { class: "days" }, [0, 1, 2, 3, 4, 5, 6].map((n) => h("button", { onclick: () => pick(this._iso(n)) }, this._day(this._iso(n))))),
+        h("label", { style: "margin-top:12px;max-width:260px" }, t.otherDay, other));
+    }
+
+    async _savePlan(box, title, data, back) {
+      const t = this._t;
+      const res = await this._work(box, [], t.planning, () => this._call("plan_meal", data));
+      if (!res) return;
+      this._drawPlan(res);
+      this._show(title, h("div", { class: "msg", role: "status" }, t.planned(this._day(res.date)), res.synced && h("div", {}, t.synced)),
+        h("div", { class: "row" }, h("button", { class: "main", onclick: () => this._dialog.close() }, t.close), back && h("button", { onclick: back }, t.open)));
+    }
+
+    _planDay(full) {
+      const t = this._t;
+      const box = h("div", { "aria-live": "polite" });
+      this._show(full.title, h("h3", {}, t.which), this._days((date) => this._savePlan(box, full.title, { date, recipe_id: full.id }, () => this._open(full))),
+        box, h("div", { class: "row" }, h("button", { onclick: () => this._open(full) }, t.back)));
+    }
+
+    _planMeal() {
+      const t = this._t;
+      const choose = (title, data) => {
+        const box = h("div", { "aria-live": "polite" });
+        this._show(title, h("h3", {}, t.which), this._days((date) => this._savePlan(box, title, { date, ...data })), box,
+          h("div", { class: "row" }, h("button", { onclick: () => this._planMeal() }, t.back)));
+      };
+      const free = this._features?.meal_calendar;
+      const list = h("div");
+      const input = h("input", { type: "search", placeholder: free ? t.mealHint : t.mealOnly, "aria-label": t.meal, oninput: () => draw() });
+      const draw = () => {
+        const text = input.value.trim();
+        const hits = (this._recipes || []).filter((r) => r.title.toLowerCase().includes(text.toLowerCase()));
+        list.replaceChildren(...[
+          free && text && h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "main", onclick: () => choose(text, { title: text }) }, t.asText(text))),
+          ...hits.map((r) => h("div", { class: "meal" }, picture(r.image, ""), h("button", { class: "name", onclick: () => choose(r.title, { recipe_id: r.id }) }, r.title))),
+          !hits.length && !free && h("div", { class: "muted" }, t.noHit)].filter(Boolean));
+      };
+      draw();
+      this._show(t.addMeal, h("h3", {}, t.meal), input, list);
     }
 
     _draw() {
@@ -438,12 +597,14 @@
       }
     }
 
-    async _open(item, notes = []) {
+    async _open(item, notes = [], cook = false) {
       this._dialog.classList.remove("cook");
       const box = h("div", { "aria-live": "polite" });
       this._show(item.title, box);
       const full = await this._work(box, [], this._t.loading, () => this._call("get_recipe", { recipe_id: item.id }));
-      if (full) this._view(full, notes);
+      if (!full) return;
+      this._view(full, notes);
+      if (cook && full.classic?.length) this._cook(full);
     }
 
     _setting(s) {
@@ -460,6 +621,7 @@
       const r = full.recipe;
       const box = h("div", { "aria-live": "polite" });
       const actions = h("div", { class: "row" },
+        h("button", { onclick: () => this._planDay(full) }, t.plan),
         this._features?.shopping_list && h("button", { onclick: () => this._shop(full) }, t.shop),
         (full.classic?.length || (!full.not_editable && !full.private && this._features?.ai)) && h("button", { class: "main", onclick: async (e) => {
           let guide = full;
@@ -501,17 +663,17 @@
       const draw = (version) => {
         this._version = version;
         const old = version === "classic";
-        const list = old ? classic : r.steps.map((s, n) => ({ ...s, picture: full.pictures?.[n] }));
+        const list = old ? classic : r.steps.map((s, n) => ({ ...s, picture: full.pictures?.[n], appliance: full.appliances?.[n] }));
         steps.replaceChildren(...[
           classic.length > 0 && h("div", { class: "tabs", role: "group", "aria-label": t.version }, ["machine", "classic"].map((v) =>
             h("button", { "aria-pressed": String(v === version), onclick: () => draw(v) }, t[v]))),
           old && full.outdated && hint(t.outdated, create(t.versionsAgain)),
           !old && classic.length > 0 && !r.steps.some((s) => s.setting) && hint(t.noMachine, create(t.versions)),
           !classic.length && create(t.versions) && hint(t.versionsHint, create(t.versions)),
-          h("ol", { class: "steps" }, list.map((s, n) => h("li", {}, h("strong", {}, s.title), " ",
+          h("ol", { class: "steps" }, list.map((s) => h("li", {}, h("strong", {}, s.title), " ",
             s.setting && h("span", { class: "badge" }, this._setting(s.setting)), s.text && s.text !== s.title && h("div", {}, s.text),
             s.uses?.length > 0 && h("div", { class: "muted" }, `${t.need}: ${s.uses.join(", ")}`),
-            this._fryer(list, n) && this._fryButton(this._fryer(list, n)),
+            s.appliance && this._applianceButton(s.appliance),
             s.picture && picture(s.picture, "")))),
           !old && classic.length > 0 && r.steps.some((s) => s.setting) && create(t.rewrite)].filter(Boolean));
       };
@@ -558,7 +720,7 @@
 
     _cook(full) {
       this._guide = { id: full.id, title: full.title, image: full.image, clip: full.clip, step: -1, timers: [], have: [],
-        steps: full.classic.map(({ title, text, picture, uses }) => ({ title, text, picture, uses })),
+        steps: full.classic.map(({ title, text, picture, uses, appliance }) => ({ title, text, picture, uses, appliance })),
         items: full.recipe.groups.flatMap((g) => g.ingredients.map((i) => [i.amount, i.unit, i.name].filter(Boolean).join(" "))) };
       this._showGuide();
     }
@@ -604,32 +766,24 @@
       return { heat: [...new Set(heat)], times };
     }
 
-    // Schritt für die Heißluftfritteuse → Temperatur und Minuten. "Heißluft" allein meint den Backofen.
-    _fryer(steps, n) {
-      if (!this._features?.air_fryer || steps[n].setting) return null;
-      const all = steps.map((s) => `${s.title}. ${s.text}`);
-      const fryer = /air.?fryer|frit(?:t)?euse/i;
-      const text = all[n];
-      if (!fryer.test(text) && !(all.slice(0, n).some((x) => fryer.test(x)) && !/ofen|pfanne|topf/i.test(text) && /back|gar(?:en|t)\b|frittier|röst/i.test(text))) return null;
-      const minutes = this._facts(text).times.find((x) => x.seconds >= 60);
-      const degrees = all.slice(0, n + 1).reverse().filter((x) => x === text || fryer.test(x)).map((x) => this._facts(x).heat.find((y) => /°C/.test(y))).find(Boolean);
-      return minutes && degrees ? { temperature: parseInt(degrees, 10), minutes: Math.round(minutes.seconds / 60) } : null;
-    }
-
-    // Erst einstellen, dann mit zweitem Tippen starten: Niemand soll aus Versehen heizen
-    _fryButton(f, started) {
+    // Erst einstellen, dann mit zweitem Tippen starten: Niemand soll aus Versehen heizen.
+    // Welches Gerät mit welchen Werten passt, hat der Server schon entschieden.
+    _applianceButton(f, started) {
       const t = this._t;
       const box = h("div", { class: "fry", "aria-live": "polite" });
+      const values = (v) => { const x = [v.temperature && `${v.temperature} °C`, v.minutes && `${v.minutes} ${t.min}`].filter(Boolean).join(", "); return x && `: ${x}`; };
+      const icon = { air_fryer: "mdi:pot-steam", kettle: "mdi:kettle-steam", oven: "mdi:stove" }[f.kind] || "mdi:power";
       const send = async (start) => {
         box.replaceChildren(h("div", { class: "msg" }, t.frying));
         try {
-          const done = await this._call("set_air_fryer", { ...f, start });
+          const done = await this._call("set_appliance", { appliance: f.id, temperature: f.temperature, minutes: f.minutes, start });
           if (start) started?.();
-          box.replaceChildren(h("div", { class: "msg" }, start ? t.fryRuns : t.frySet(done), !start && h("div", {}, this._features.air_fryer_start ? t.fryCheck : t.fryHand),
-            !start && this._features.air_fryer_start && h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "main", onclick: () => send(true) }, t.fryStart))));
+          box.replaceChildren(h("div", { class: "msg" }, start ? t.fryRuns(f.name) : t.frySet(values(done)), !start && f.volume && h("div", {}, t.volume(f.volume)),
+            !start && h("div", {}, f.start ? t.ready[f.kind] || t.ready.other : t.fryHand),
+            !start && f.start && h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "main", onclick: () => send(true) }, t.fryStart))));
         } catch (err) { box.replaceChildren(this._error(err), first()); }
       };
-      const first = () => h("button", { onclick: () => send(false) }, h("ha-icon", { icon: "mdi:pot-steam", "aria-hidden": "true" }), " ", t.fry(f));
+      const first = () => h("button", { onclick: () => send(false) }, h("ha-icon", { icon, "aria-hidden": "true" }), " ", t.fry(f, values(f)));
       box.append(first());
       return box;
     }
@@ -655,7 +809,7 @@
           h("div", { class: "words" }, h("h1", {}, t.done), h("p", {}, t.doneHint)));
       } else {
         const facts = this._facts(`${s.title}. ${s.text}`);
-        const fryer = this._fryer(g.steps, g.step);
+        const device = s.appliance;
         // Titel weglassen, wenn er nur der Anfang des Texts ist
         const same = s.text.startsWith(s.title.length > 30 ? s.title.slice(0, 25) : s.title);
         page = h("div", { class: "page" }, s.picture && picture(s.picture, ""),
@@ -669,9 +823,10 @@
                 this._clock();
               } }, symbol("mdi:timer-outline"), `${t.timer} ${x.label}`)),
               /geschätzt/i.test(s.text) && h("div", { class: "fact" }, symbol("mdi:approximately-equal"), t.guess)),
-            fryer && this._fryButton(fryer, () => {
+            device && this._applianceButton(device, () => {
+              if (!device.minutes) return;
               this._sound();
-              g.timers.push({ label: `${t.step} ${g.step + 1}`, end: Date.now() + fryer.minutes * 60000 });
+              g.timers.push({ label: device.name, end: Date.now() + device.minutes * 60000 });
               this._keep();
               this._clock();
             }),
