@@ -124,7 +124,7 @@ async def ask_version(base: Recipe, entities: list[str], ask: Any, classic: bool
             try:
                 answer = await ask(entity_id, "Rezept umschreiben", build_adapt_instructions(to_edit(base), classic, problem))
                 new = made_classic(answer, base) if classic else adapted(answer, base)
-                missing = gaps(new)
+                missing = gaps(new, base)
                 if best is None or len(missing) < len(best[0]):
                     best = missing, new
                 if not missing:
