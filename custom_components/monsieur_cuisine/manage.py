@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -342,11 +343,19 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
 
     async def update(client: Any, data: dict[str, Any]) -> dict[str, Any]:
         recipe_id = data[ATTR_RECIPE_ID]
+        old = recipe_from_api(await _load_editable(client, recipe_id))
         result = await update_recipe(client, recipe_id, data[ATTR_RECIPE])
         entities, entry = ai_entities(hass, None), _extras(hass).get(recipe_id)
-        if result["changes"] and entry.get("classic") and entities:
+        if result["changes"] and entry.get("classic"):
             full = await get_recipe(hass, client, recipe_id)
-            if full["outdated"] and any(s["setting"] and "weight" not in s["setting"] for s in full["recipe"]["steps"]):
+            text = " ".join(s["text"] for s in entry["classic"])
+            before = [i for g in old.groups for i in g.ingredients]
+            after = [i for g in full["recipe"]["groups"] for i in g["ingredients"]]
+            if full["outdated"] and [i.name for i in before] == [i["name"] for i in after] and not any(
+                    a.amount != b["amount"] and re.search(rf"(?<!\d){re.escape(a.amount or '?')}(?!\d)", text) for a, b in zip(before, after, strict=True)):
+                # Nur Mengen geändert, die im klassischen Text gar nicht stehen: Er passt weiter, Bilder bleiben
+                await _extras(hass).put(recipe_id, basis=basis(recipe_from_api(await _load(client, recipe_id))))
+            elif entities and full["outdated"] and any(s["setting"] and "weight" not in s["setting"] for s in full["recipe"]["steps"]):
                 # Andere Zutaten: klassische Version nebenbei nachziehen, das Speichern soll nicht warten
                 hass.async_create_background_task(renew(client, recipe_id, entities), f"{DOMAIN} classic {recipe_id}")
         return result
