@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.17.0] – 2026-12-30
+### Added
+- **New recipes are completed automatically.** Every missing amount, cooking time and oven temperature is estimated and marked "geschätzt" – not only when most of them are missing.
+- Both versions are checked for gaps (unused ingredients, cooking steps without a time). The AI has to correct them once; what is still open is listed as a note.
+### Fixed
+- The total time includes estimated times and the machine's own cooking times.
+
 ## [0.16.1] – 2026-12-30
 ### Added
 - Recipes with estimated amounts also get estimated times and temperatures where the source names none, marked "geschätzt".

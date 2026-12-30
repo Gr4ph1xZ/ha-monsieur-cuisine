@@ -122,7 +122,7 @@ The same functions are available as actions: `list_recipes`, `get_recipe`, `upda
 
 ### Missing amounts
 
-If the source names no amounts, the AI estimates them. Estimates are marked "geschätzt" everywhere, so you can tell them from amounts in the source.
+If the source leaves out amounts, cooking times or oven temperatures, the AI fills them in, even if only a single one is missing. Every version it writes is checked: each ingredient must be used in a step and each cooking step needs a time. If something is missing, the AI has to correct it once. Estimates are marked "geschätzt" everywhere, so you can tell them from amounts in the source.
 
 ### Cooking guide
 
