@@ -93,6 +93,9 @@
       },
       "own_recipes": {
         "name": "Eigene Rezepte"
+      },
+      "jobs": {
+        "name": "Rezepte in Arbeit"
       }
     },
     "todo": {
@@ -154,6 +157,10 @@
         "instruction": {
           "name": "Änderungswunsch",
           "description": "Ändert das Rezept vor dem Speichern, zum Beispiel „ohne Paprika“ oder „Tofu statt Hackfleisch“. Neben einem Link in „Link, Text oder Wunsch“ geht das auch ohne dieses Feld."
+        },
+        "background": {
+          "name": "Im Hintergrund",
+          "description": "Antwortet sofort mit einer Auftragsnummer. Fortschritt und Fehler zeigen der Sensor „Rezepte in Arbeit“ und die Karte."
         }
       }
     },
@@ -348,6 +355,26 @@
     "wake_machine": {
       "name": "Küchenmaschine wecken",
       "description": "Startet die Steckdose der Maschine neu und wartet, bis sie sich meldet. Macht nichts, wenn sie schon wach ist."
+    },
+    "retry_job": {
+      "name": "Rezept erneut versuchen",
+      "description": "Verarbeitet ein fehlgeschlagenes Rezept noch einmal mit denselben Angaben.",
+      "fields": {
+        "job_id": {
+          "name": "Auftragsnummer",
+          "description": "Aus dem Attribut „jobs“ des Sensors „Rezepte in Arbeit“."
+        }
+      }
+    },
+    "remove_job": {
+      "name": "Rezeptauftrag entfernen",
+      "description": "Nimmt ein Rezept aus der Liste und bricht es ab, falls es noch verarbeitet wird. Gespeicherte Rezepte bleiben.",
+      "fields": {
+        "job_id": {
+          "name": "Auftragsnummer",
+          "description": "Aus dem Attribut „jobs“ des Sensors „Rezepte in Arbeit“."
+        }
+      }
     }
   },
   "config_subentries": {
