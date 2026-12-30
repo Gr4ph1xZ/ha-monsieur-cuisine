@@ -36,9 +36,9 @@
           "stt_entity": "Spracherkennung",
           "vision_ai": "KI mit Bilderkennung",
           "shopping_list": "Einkaufsliste",
-          "air_fryer_temperature": "Fritteuse: Temperatur",
-          "air_fryer_time": "Fritteuse: Zeit",
-          "air_fryer_start": "Fritteuse: Start"
+          "meal_calendar": "Kalender für andere Mahlzeiten",
+          "machine_plug": "Steckdose der Küchenmaschine",
+          "machine_power": "Verbrauch der Küchenmaschine"
         },
         "data_description": {
           "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten.",
@@ -48,9 +48,9 @@
           "stt_entity": "Für die Spracheingabe in der Karte und für Videos, in denen das Rezept gesprochen wird. Der Ton geht dann an diesen Dienst.",
           "vision_ai": "Nur für Videos, in denen das Rezept nur eingeblendet oder gezeigt wird. Einzelbilder des Videos gehen dann an diese KI. Ohne Auswahl wird die KI oben benutzt, falls sie Bilder versteht.",
           "shopping_list": "Hierhin kommen Zutaten, wenn du es beim Hinzufügen ankreuzt oder in einem Rezept antippst.",
-          "air_fryer_temperature": "Zahlen-Entität für die Temperatur deiner Heißluftfritteuse. Damit lassen sich Rezeptschritte direkt an die Fritteuse schicken.",
-          "air_fryer_time": "Zahlen-Entität für die Garzeit.",
-          "air_fryer_start": "Taste, Skript oder Schalter zum Starten. Leer lassen, wenn du immer am Gerät starten möchtest."
+          "meal_calendar": "Mahlzeiten ohne Rezept, zum Beispiel „Pizza bestellen“, kommen hierhin. Rezepte stehen immer im Wochenplaner der Maschine.",
+          "machine_plug": "Schaltbare Steckdose. Damit lässt sich die Maschine aus der Karte heraus wecken: Sie schaltet sich nach einigen Minuten selbst ab und startet wieder, wenn der Strom kurz weg war.",
+          "machine_power": "Leistungsmesser der Steckdose. Solange die Maschine arbeitet, wird der Strom nie unterbrochen."
         }
       }
     }
@@ -257,10 +257,14 @@
         }
       }
     },
-    "set_air_fryer": {
-      "name": "Fritteuse einstellen",
-      "description": "Stellt Temperatur und Zeit an der gewählten Heißluftfritteuse ein und startet sie auf Wunsch.",
+    "set_appliance": {
+      "name": "Küchengerät einstellen",
+      "description": "Stellt Temperatur und Zeit an einem eingerichteten Küchengerät ein und startet es auf Wunsch.",
       "fields": {
+        "appliance": {
+          "name": "Gerät",
+          "description": "Name oder Art des Geräts."
+        },
         "temperature": {
           "name": "Temperatur",
           "description": "Grad Celsius."
@@ -271,8 +275,124 @@
         },
         "start": {
           "name": "Starten",
-          "description": "Sofort loslegen. Nur benutzen, wenn der Korb eingesetzt ist."
+          "description": "Sofort loslegen. Nur benutzen, wenn das Gerät bereit ist."
         }
+      }
+    },
+    "get_meal_plan": {
+      "name": "Essensplan abrufen",
+      "description": "Liefert die geplanten Mahlzeiten ab heute.",
+      "fields": {
+        "days": {
+          "name": "Tage",
+          "description": "Wie viele Tage."
+        }
+      }
+    },
+    "plan_meal": {
+      "name": "Mahlzeit einplanen",
+      "description": "Plant ein Rezept für einen Tag ein, auch im Wochenplaner der Maschine.",
+      "fields": {
+        "date": {
+          "name": "Tag",
+          "description": "Für welchen Tag."
+        },
+        "recipe_id": {
+          "name": "Rezept",
+          "description": "ID des eigenen Rezepts."
+        },
+        "title": {
+          "name": "Name",
+          "description": "Statt der ID: Name des Rezepts oder einer anderen Mahlzeit."
+        }
+      }
+    },
+    "unplan_meal": {
+      "name": "Mahlzeit entfernen",
+      "description": "Nimmt eine Mahlzeit aus dem Plan.",
+      "fields": {
+        "meal_id": {
+          "name": "Eintrag",
+          "description": "ID aus „Essensplan abrufen“."
+        }
+      }
+    },
+    "wake_machine": {
+      "name": "Küchenmaschine wecken",
+      "description": "Startet die Steckdose der Maschine neu und wartet, bis sie sich meldet. Macht nichts, wenn sie schon wach ist."
+    }
+  },
+  "config_subentries": {
+    "appliance": {
+      "entry_type": "Küchengerät",
+      "initiate_flow": {
+        "user": "Küchengerät hinzufügen",
+        "reconfigure": "Küchengerät ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Küchengerät hinzufügen",
+          "description": "Wähle die Entitäten, die dein Gerät bedienen. Passt ein Rezeptschritt zum Gerät, erscheint dort ein Knopf zum Einstellen und Starten.",
+          "data": {
+            "kind": "Art",
+            "name": "Name",
+            "temperature_entity": "Temperatur",
+            "time_entity": "Zeit",
+            "start_entity": "Start",
+            "words": "Erkennungswörter",
+            "plug_entity": "Steckdose",
+            "power_entity": "Verbrauch"
+          },
+          "data_description": {
+            "name": "Leer lassen für den üblichen Namen.",
+            "temperature_entity": "Zahl, Warmwasserbereiter oder Thermostat für die Zieltemperatur.",
+            "time_entity": "Zahl für die Garzeit. Ein Wasserkocher braucht keine.",
+            "start_entity": "Taste, Schalter oder Skript. Leer lassen, wenn du immer am Gerät starten möchtest.",
+            "words": "Nur für „Anderes Gerät“: Wörter mit Komma getrennt, an denen ein Schritt erkannt wird, zum Beispiel: Reiskocher, Reis kochen",
+            "plug_entity": "Schaltbare Steckdose des Geräts. Ist es beim Einstellen nicht erreichbar, geht der Strom kurz aus und wieder an.",
+            "power_entity": "Leistungsmesser der Steckdose. Über 15 Watt bleibt der Strom an, damit nichts mitten im Garen abbricht."
+          }
+        },
+        "reconfigure": {
+          "title": "Küchengerät ändern",
+          "description": "Wähle die Entitäten, die dein Gerät bedienen. Passt ein Rezeptschritt zum Gerät, erscheint dort ein Knopf zum Einstellen und Starten.",
+          "data": {
+            "kind": "Art",
+            "name": "Name",
+            "temperature_entity": "Temperatur",
+            "time_entity": "Zeit",
+            "start_entity": "Start",
+            "words": "Erkennungswörter",
+            "plug_entity": "Steckdose",
+            "power_entity": "Verbrauch"
+          },
+          "data_description": {
+            "name": "Leer lassen für den üblichen Namen.",
+            "temperature_entity": "Zahl, Warmwasserbereiter oder Thermostat für die Zieltemperatur.",
+            "time_entity": "Zahl für die Garzeit. Ein Wasserkocher braucht keine.",
+            "start_entity": "Taste, Schalter oder Skript. Leer lassen, wenn du immer am Gerät starten möchtest.",
+            "words": "Nur für „Anderes Gerät“: Wörter mit Komma getrennt, an denen ein Schritt erkannt wird, zum Beispiel: Reiskocher, Reis kochen",
+            "plug_entity": "Schaltbare Steckdose des Geräts. Ist es beim Einstellen nicht erreichbar, geht der Strom kurz aus und wieder an.",
+            "power_entity": "Leistungsmesser der Steckdose. Über 15 Watt bleibt der Strom an, damit nichts mitten im Garen abbricht."
+          }
+        }
+      },
+      "error": {
+        "nothing_to_control": "Bitte mindestens Temperatur oder Start wählen.",
+        "words_needed": "Bitte mindestens ein Erkennungswort angeben."
+      },
+      "abort": {
+        "reconfigure_successful": "Gespeichert."
+      }
+    }
+  },
+  "selector": {
+    "appliance_kind": {
+      "options": {
+        "air_fryer": "Heißluftfritteuse",
+        "kettle": "Wasserkocher",
+        "oven": "Backofen",
+        "other": "Anderes Gerät"
       }
     }
   }

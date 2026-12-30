@@ -36,9 +36,9 @@
           "stt_entity": "Speech recognition",
           "vision_ai": "AI with image recognition",
           "shopping_list": "Shopping list",
-          "air_fryer_temperature": "Air fryer: temperature",
-          "air_fryer_time": "Air fryer: time",
-          "air_fryer_start": "Air fryer: start"
+          "meal_calendar": "Calendar for other meals",
+          "machine_plug": "Plug of the machine",
+          "machine_power": "Power of the machine"
         },
         "data_description": {
           "ai_task": "AI tasks come from other integrations, e.g. OpenAI, Google Gemini or Ollama. First selected = asked first. Pick an AI task without tools (no access to Home Assistant): the text comes from third-party websites.",
@@ -48,9 +48,9 @@
           "stt_entity": "For voice input in the card and for videos in which the recipe is spoken. The audio is sent to this service.",
           "vision_ai": "Only for videos that merely show the recipe on screen. Still frames are sent to this AI. If empty, the AI above is used if it understands images.",
           "shopping_list": "Ingredients go here when you tick the box while adding a recipe or tap the button in a recipe.",
-          "air_fryer_temperature": "Number entity for the temperature of your air fryer. Recipe steps can then be sent to the air fryer.",
-          "air_fryer_time": "Number entity for the cooking time.",
-          "air_fryer_start": "Button, script or switch that starts it. Leave empty to always start at the device."
+          "meal_calendar": "Meals without a recipe, for example “order pizza”, go here. Recipes are always in the machine's weekly planner.",
+          "machine_plug": "Switchable plug. Lets you wake the machine from the card: it turns itself off after a few minutes and starts again when power was briefly cut.",
+          "machine_power": "Power meter of the plug. While the machine is working, power is never cut."
         }
       }
     }
@@ -257,10 +257,14 @@
         }
       }
     },
-    "set_air_fryer": {
-      "name": "Set air fryer",
-      "description": "Sets temperature and time on the chosen air fryer and starts it if wanted.",
+    "set_appliance": {
+      "name": "Set kitchen appliance",
+      "description": "Sets temperature and time on a kitchen appliance and starts it if wanted.",
       "fields": {
+        "appliance": {
+          "name": "Appliance",
+          "description": "Name or kind of the appliance."
+        },
         "temperature": {
           "name": "Temperature",
           "description": "Degrees Celsius."
@@ -271,8 +275,124 @@
         },
         "start": {
           "name": "Start",
-          "description": "Start right away. Only use this when the basket is in place."
+          "description": "Start right away. Only use this when the appliance is ready."
         }
+      }
+    },
+    "get_meal_plan": {
+      "name": "Get meal plan",
+      "description": "Returns the planned meals from today.",
+      "fields": {
+        "days": {
+          "name": "Days",
+          "description": "How many days."
+        }
+      }
+    },
+    "plan_meal": {
+      "name": "Plan a meal",
+      "description": "Plans a recipe for a day, also in the machine's weekly planner.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "For which day."
+        },
+        "recipe_id": {
+          "name": "Recipe",
+          "description": "ID of your recipe."
+        },
+        "title": {
+          "name": "Name",
+          "description": "Instead of the ID: name of the recipe or another meal."
+        }
+      }
+    },
+    "unplan_meal": {
+      "name": "Remove a meal",
+      "description": "Removes a meal from the plan.",
+      "fields": {
+        "meal_id": {
+          "name": "Entry",
+          "description": "ID from “Get meal plan”."
+        }
+      }
+    },
+    "wake_machine": {
+      "name": "Wake the machine",
+      "description": "Restarts the plug of the machine and waits until it reports. Does nothing if it is already awake."
+    }
+  },
+  "config_subentries": {
+    "appliance": {
+      "entry_type": "Kitchen appliance",
+      "initiate_flow": {
+        "user": "Add kitchen appliance",
+        "reconfigure": "Change kitchen appliance"
+      },
+      "step": {
+        "user": {
+          "title": "Add kitchen appliance",
+          "description": "Choose the entities that control your appliance. When a recipe step fits, it gets a button to set and start the appliance.",
+          "data": {
+            "kind": "Kind",
+            "name": "Name",
+            "temperature_entity": "Temperature",
+            "time_entity": "Time",
+            "start_entity": "Start",
+            "words": "Words",
+            "plug_entity": "Plug",
+            "power_entity": "Power"
+          },
+          "data_description": {
+            "name": "Leave empty for the usual name.",
+            "temperature_entity": "Number, water heater or thermostat for the target temperature.",
+            "time_entity": "Number for the cooking time. A kettle needs none.",
+            "start_entity": "Button, switch or script. Leave empty to always start at the device.",
+            "words": "Only for “Other appliance”: comma-separated words that identify a step, for example: rice cooker",
+            "plug_entity": "Switchable plug of the appliance. If it cannot be reached when setting it, power is cut briefly.",
+            "power_entity": "Power meter of the plug. Above 15 watts power stays on, so nothing stops in the middle of cooking."
+          }
+        },
+        "reconfigure": {
+          "title": "Change kitchen appliance",
+          "description": "Choose the entities that control your appliance. When a recipe step fits, it gets a button to set and start the appliance.",
+          "data": {
+            "kind": "Kind",
+            "name": "Name",
+            "temperature_entity": "Temperature",
+            "time_entity": "Time",
+            "start_entity": "Start",
+            "words": "Words",
+            "plug_entity": "Plug",
+            "power_entity": "Power"
+          },
+          "data_description": {
+            "name": "Leave empty for the usual name.",
+            "temperature_entity": "Number, water heater or thermostat for the target temperature.",
+            "time_entity": "Number for the cooking time. A kettle needs none.",
+            "start_entity": "Button, switch or script. Leave empty to always start at the device.",
+            "words": "Only for “Other appliance”: comma-separated words that identify a step, for example: rice cooker",
+            "plug_entity": "Switchable plug of the appliance. If it cannot be reached when setting it, power is cut briefly.",
+            "power_entity": "Power meter of the plug. Above 15 watts power stays on, so nothing stops in the middle of cooking."
+          }
+        }
+      },
+      "error": {
+        "nothing_to_control": "Please choose at least temperature or start.",
+        "words_needed": "Please enter at least one word."
+      },
+      "abort": {
+        "reconfigure_successful": "Saved."
+      }
+    }
+  },
+  "selector": {
+    "appliance_kind": {
+      "options": {
+        "air_fryer": "Air fryer",
+        "kettle": "Kettle",
+        "oven": "Oven",
+        "other": "Other appliance"
       }
     }
   }
