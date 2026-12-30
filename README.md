@@ -129,6 +129,18 @@ If the source leaves out amounts, cooking times or oven temperatures, the AI fil
 ### What can I cook?
 Tap *What can I cook?* in the recipe card and pick up to six ingredients. You get your own recipes and recipes from the Monsieur Cuisine catalog that fit your machine, with what they use up and what is still missing. Plan one, and it shows up in the weekly planner of the machine. If you choose a to-do list as *stock list* in the settings, the card knows what you have at home: the due date is the expiry date, and what expires within three days is preselected. With an AI configured, it can also invent a new recipe from the ingredients. Without an oven set up, oven steps are converted for your air fryer (an estimate, 20 °C less and 20 % shorter).
 
+
+### Pantry with expiry dates
+
+```yaml
+type: custom:monsieur-cuisine-pantry-card
+compact: true            # small overview, e.g. for a start page
+max: 8
+recipes_path: /my-dashboard/kitchen   # page with the recipe card
+```
+
+Type “3 tomatoes” and the card suggests how long they keep; everything added to the stock list elsewhere gets a date, too. These are cautious guide values from the day you add something, so a date on the package always wins: “milk until 5.1.”. Change a date and the next suggestion follows (not for mince, fish and poultry). The to-do list must support due dates, such as Home Assistant's own local lists.
+
 ### Meal plan
 
 “Plan” in a recipe puts it on a day. Recipes go into the weekly planner of your Monsieur Cuisine account, so they also show up on the machine. For meals without a recipe, choose a calendar in the integration options. The card shows what is planned today, with a button to start cooking. `show: today` or `show: plan` in the card configuration shows only the plan, for example on a start page.

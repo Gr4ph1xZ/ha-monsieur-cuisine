@@ -4,6 +4,15 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.23.0] – 2026-12-30
+### Added
+- Pantry card (`monsieur-cuisine-pantry-card`): add food and see at once how long it usually keeps, adjust it with +1/−1, mark it as used up (optionally straight onto the shopping list) or look for recipes with it. `compact: true` and `max: 8` for a small overview.
+- Everything on the pantry list without a date gets an estimated one, no matter where it was added (voice, phone, card). A date in the text counts: “Milch bis 5.1.”. About 400 foods are built in and need no internet; the configured AI is asked once for anything else.
+- The estimate learns from dates you change by hand. Mince, fish and poultry never get longer that way.
+- Action `add_to_pantry` and the sensor “Use soon”.
+### Fixed
+- Two wrong labels in the recipe editor (total time and the machine step).
+
 ## [0.22.2] – 2026-12-30
 ### Fixed
 - Cookidoo recipes get their weighing steps and amounts again. This works without an AI and was skipped together with it in 0.22.0.
