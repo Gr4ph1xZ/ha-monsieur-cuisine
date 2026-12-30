@@ -7,10 +7,10 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"))
 
-from mcbridge.edit import adapted, add_missing_scales, has_machine_steps, made_classic, scales_only, uses  # noqa: E402
+from mcbridge.edit import adapted, add_missing_scales, has_machine_steps, made_classic, name_amounts, scales_only, uses  # noqa: E402
 from mcbridge.models import MAX_DESCRIPTION, MAX_TITLE, Ingredient, IngredientGroup, MachineSetting, Recipe, Step  # noqa: E402
 from mcbridge.payload import build_payload  # noqa: E402
-from mcbridge.pictures import build_best, build_pick, crops, landscape, parse_best, parse_pick, sheets, small  # noqa: E402
+from mcbridge.pictures import build_best, build_check, build_pick, crops, landscape, parse_best, parse_check, parse_pick, sheets, small  # noqa: E402
 from mcbridge.shopping import is_pantry, learn, suggestions  # noqa: E402
 from mcbridge.translator import make_title, translate_step  # noqa: E402
 
@@ -56,11 +56,43 @@ def test_hot_content_is_never_mixed_fast():
     adapted({"steps": [*GOOD["steps"], {**grate, "title": "Soße pürieren"}]}, lasagne())
 
 
+def test_machine_steps_name_amounts():
+    new = adapted(GOOD, lasagne())
+    assert new.steps[0].description == "Zwiebel zerkleinern. Zutaten: 1 Zwiebel."
+    assert not any("Zutaten:" in s.description for s in new.steps if s.setting and s.setting.mode == "scale")
+    r = Recipe(title="Dip", groups=[IngredientGroup("Zutaten", [Ingredient("Salz", "1", "TL"), Ingredient("Öl", "10", "EL")])], steps=[
+        Step("Rühren", "Alles verrühren, 1 Minute.")])
+    name_amounts(r)
+    assert r.steps[0].description.endswith("Zutaten: 1 TL Salz, 10 EL Öl.")
+    r.groups[0].ingredients = [Ingredient(f"Gewürzmischung Nummer {n} aus dem Laden", "1", "TL") for n in range(12)]
+    r.steps = [Step("Rühren", "Alles verrühren.")]
+    name_amounts(r)
+    assert all(len(s.description) <= MAX_DESCRIPTION for s in r.steps) and " ".join(s.description for s in r.steps).count("Gewürzmischung") == 12
+    assert r.steps[-1].description == "Alles verrühren."
+
+
+def test_weighing_without_a_name_is_refused():
+    with pytest.raises(ValueError, match="Name der Zutat"):
+        adapted({"steps": [*GOOD["steps"], {"title": "Alles einwiegen", "text": "Alles einwiegen.", "setting": {"weight": 800}}]}, lasagne())
+
+
+def test_weigh_everything_lists_everything():
+    r = lasagne()
+    assert len(uses(r, ["Zwiebel schneiden.", "Alle Zutaten abwiegen."])[1]) == 5
+
+
+def test_step_pictures_are_checked():
+    assert "Backen" in build_check(["Backen"]) and parse_check({"fits": [1, 7]}, 3) == {1}
+    with pytest.raises(ValueError):
+        parse_check({}, 3)
+    assert parse_pick({"covers": [], "steps": [{"image": 2, "shows": "x"}, {"image": 0}]}, 5, 2)[1] == [2, 0]
+
+
 def test_ingredients_per_step():
     r = lasagne()
-    assert uses(r, ["Alles vermengen."]) == [[f"{i.amount} {i.unit} {i.name}".replace("  ", " ") for i in r.groups[0].ingredients]]
+    assert uses(r, ["Alles vermengen."]) == [[f"{i.amount} {i.unit} {i.name}".replace("  ", " ").replace("(n)", "") for i in r.groups[0].ingredients]]
     r = lasagne()
-    assert uses(r, [s.description for s in r.steps]) == [["1 Zwiebel(n)", "1 EL Olivenöl"], ["250 g rote Linsen", "500 g passierte Tomaten"], ["52 g Streukäse"]]
+    assert uses(r, [s.description for s in r.steps]) == [["1 Zwiebel", "1 EL Olivenöl"], ["250 g rote Linsen", "500 g passierte Tomaten"], ["52 g Streukäse"]]
 
 
 def test_scale_only_without_ai():

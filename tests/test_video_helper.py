@@ -84,7 +84,7 @@ def test_frames_from_silent_video(monkeypatch, tmp_path):
     with pytest.raises(helper.HelperError, match="keinen Ton"):
         helper.to_mp3(tmp_path / "a.mp4")
     result = helper.extract(URL, frames=True)
-    assert 2 <= len(result["frames"]) <= 3 and all(base64.b64decode(f)[:2] == b"\xff\xd8" for f in result["frames"])
+    assert 5 <= len(result["frames"]) <= 7 and all(base64.b64decode(f)[:2] == b"\xff\xd8" for f in result["frames"])
     assert len(result["stills"]) > len(result["frames"]) and base64.b64decode(result["stills"][0])[:2] == b"\xff\xd8"
 
 
