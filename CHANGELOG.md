@@ -4,6 +4,16 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.20.0] – 2026-12-30
+### Added
+- **What can I cook?** Pick ingredients and get matching recipes: your own and those from the Monsieur Cuisine catalog that fit your machine, with what they use up and what is still missing. Catalog recipes can be planned (they then show up on the machine) and put on the shopping list. Action: `suggest_recipes`.
+- **Stock**: choose a to-do list with due dates in the settings. What expires within three days is shown in the card and preselected. Expired food is never suggested by itself.
+- Search your recipes by ingredient, with the most common ingredients as buttons.
+- **Oven to air fryer**: if you have an air fryer but no oven set up, oven steps get a button with converted values (20 °C less, 20 % shorter; 10 °C less for fan ovens), marked as an estimate.
+- Kettles with their own boil mode: choose the select entity, then boiling and heating to a temperature are kept apart.
+### Fixed
+- Recipes from the catalog in the weekly planner can be opened in the card.
+
 ## [0.19.2] – 2026-12-30
 ### Fixed
 - Plugs that report their power only every few minutes no longer keep the machine "disconnected" after it woke up: a newer message of the machine counts more than an older power reading.

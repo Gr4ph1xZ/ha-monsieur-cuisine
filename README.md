@@ -124,6 +124,9 @@ The same functions are available as actions: `list_recipes`, `get_recipe`, `upda
 
 If the source leaves out amounts, cooking times or oven temperatures, the AI fills them in, even if only a single one is missing. Every version it writes is checked: each ingredient must be used in a step and each cooking step needs a time. If something is missing, the AI has to correct it once. Estimates are marked "geschätzt" everywhere, so you can tell them from amounts in the source.
 
+### What can I cook?
+Tap *What can I cook?* in the recipe card and pick up to six ingredients. You get your own recipes and recipes from the Monsieur Cuisine catalog that fit your machine, with what they use up and what is still missing. Plan one, and it shows up in the weekly planner of the machine. If you choose a to-do list as *stock list* in the settings, the card knows what you have at home: the due date is the expiry date, and what expires within three days is preselected. With an AI configured, it can also invent a new recipe from the ingredients. Without an oven set up, oven steps are converted for your air fryer (an estimate, 20 °C less and 20 % shorter).
+
 ### Meal plan
 
 “Plan” in a recipe puts it on a day. Recipes go into the weekly planner of your Monsieur Cuisine account, so they also show up on the machine. For meals without a recipe, choose a calendar in the integration options. The card shows what is planned today, with a button to start cooking. `show: today` or `show: plan` in the card configuration shows only the plan, for example on a start page.
