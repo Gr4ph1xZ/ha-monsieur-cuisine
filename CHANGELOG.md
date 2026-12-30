@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.17.1] – 2026-12-30
+### Changed
+- Machine version reads like a proper recipe: sensible order, fewer steps, less washing up in between, and amounts only where an ingredient goes in.
+- When amounts are estimated, salt, pepper, oil or water are added if the dish needs them and the source forgot them (marked "geschätzt").
+### Fixed
+- Steaming always has water in the bowl first, and cooked potatoes are no longer mashed at high speed.
+
 ## [0.17.0] – 2026-12-30
 ### Added
 - **New recipes are completed automatically.** Every missing amount, cooking time and oven temperature is estimated and marked "geschätzt" – not only when most of them are missing.
