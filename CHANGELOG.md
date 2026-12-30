@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.21.0] – 2026-12-30
+### Added
+- **Wishes next to a link**: write what you want changed right behind a recipe or video link, for example “without peppers” or “tofu instead of minced meat”. The recipe is changed before it is saved, in both versions. Excluded ingredients are checked afterwards; if one is still there, the recipe says so. Needs the AI chosen in the settings. Not possible for Cookidoo links, because those pages are never sent to an AI.
+- `send_recipe` has the new field `instruction` for the same purpose in automations.
+
 ## [0.20.0] – 2026-12-30
 ### Added
 - **What can I cook?** Pick ingredients and get matching recipes: your own and those from the Monsieur Cuisine catalog that fit your machine, with what they use up and what is still missing. Catalog recipes can be planned (they then show up on the machine) and put on the shopping list. Action: `suggest_recipes`.
