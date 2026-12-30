@@ -50,7 +50,8 @@ Each message contains:
 
 Values are merged from both sources and mapped onto the entities. If a single
 value is missing, that entity shows "unknown"; if the whole live status is
-missing (device off), it counts as "unavailable".
+missing, it counts as "unavailable". A machine that is known to be off (it
+switches itself off after a few minutes) shows "off" instead.
 
 **Model differences worth knowing:**
 
