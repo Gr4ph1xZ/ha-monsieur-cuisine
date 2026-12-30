@@ -583,6 +583,12 @@ def made_classic(answer: Any, base: Recipe) -> Recipe:
     return new
 
 
+def weigh_without_ai(r: Recipe) -> None:
+    """Wiegeschritte und Mengen ergänzen, Text und Stufen bleiben die der Quelle."""
+    add_missing_scales(r)
+    name_amounts(r)
+
+
 def scales_only(base: Recipe) -> Recipe:
     """Maschinenversion ohne KI: das Rezept mit Wiegeschritten."""
     new = from_edit({}, base)
