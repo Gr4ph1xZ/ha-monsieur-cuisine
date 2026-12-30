@@ -85,6 +85,11 @@ CONF_METER = "power_entity"        # verhindert den Neustart, während es arbeit
 CONF_MACHINE_PLUG = "machine_plug"
 CONF_MACHINE_METER = "machine_power"
 SERVICE_WAKE = "wake_machine"
+CONF_MODE = "mode_entity"          # Wasserkocher: eigener Modus zum Aufkochen
+CONF_PANTRY = "pantry_list"        # Vorrat (todo.*), Fälligkeit = Ablaufdatum
+SERVICE_SUGGEST_RECIPES = "suggest_recipes"
+ATTR_CATALOG = "catalog"
+DATA_CATALOG = "catalog_cache"
 APPLIANCE_NAMES = {"air_fryer": ("Heißluftfritteuse", "Air fryer"), "kettle": ("Wasserkocher", "Kettle"),
                    "oven": ("Backofen", "Oven"), "other": ("Küchengerät", "Appliance")}
 SERVICE_APPLIANCE = "set_appliance"

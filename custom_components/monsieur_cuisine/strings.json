@@ -37,6 +37,7 @@
           "vision_ai": "AI with image recognition",
           "shopping_list": "Shopping list",
           "meal_calendar": "Calendar for other meals",
+          "pantry_list": "Stock list",
           "machine_plug": "Plug of the machine",
           "machine_power": "Power of the machine"
         },
@@ -49,6 +50,7 @@
           "vision_ai": "Only for videos that merely show the recipe on screen. Still frames are sent to this AI. If empty, the AI above is used if it understands images.",
           "shopping_list": "Ingredients go here when you tick the box while adding a recipe or tap the button in a recipe.",
           "meal_calendar": "Meals without a recipe, for example “order pizza”, go here. Recipes are always in the machine's weekly planner.",
+          "pantry_list": "To-do list with what you have at home. The due date is the expiry date. It is used to suggest recipes.",
           "machine_plug": "Switchable plug. Lets you wake the machine from the card: it turns itself off after a few minutes and starts again when power was briefly cut.",
           "machine_power": "Power meter of the plug. While the machine is working, power is never cut."
         }
@@ -162,6 +164,10 @@
         "recipe_id": {
           "name": "Recipe ID",
           "description": "ID of one of your recipes, see “List own recipes”."
+        },
+        "catalog": {
+          "name": "From the catalog",
+          "description": "The recipe comes from the Monsieur Cuisine catalog, not from your own."
         }
       }
     },
@@ -226,6 +232,10 @@
         "dry_run": {
           "name": "Preview only",
           "description": "Add nothing, only return the ingredients with the suggested selection."
+        },
+        "catalog": {
+          "name": "From the catalog",
+          "description": "The recipe comes from the Monsieur Cuisine catalog, not from your own."
         }
       }
     },
@@ -289,6 +299,20 @@
         }
       }
     },
+    "suggest_recipes": {
+      "name": "Suggest recipes",
+      "description": "Finds your own recipes and recipes from the Monsieur Cuisine catalog for ingredients. Without any, it uses what expires soon in your stock.",
+      "fields": {
+        "ingredients": {
+          "name": "Ingredients",
+          "description": "Six at most, for example zucchini and feta."
+        },
+        "stock_only": {
+          "name": "Stock only",
+          "description": "Only return the stock list, do not search."
+        }
+      }
+    },
     "plan_meal": {
       "name": "Plan a meal",
       "description": "Plans a recipe for a day, also in the machine's weekly planner.",
@@ -338,6 +362,7 @@
             "name": "Name",
             "temperature_entity": "Temperature",
             "time_entity": "Time",
+            "mode_entity": "Mode",
             "start_entity": "Start",
             "words": "Words",
             "plug_entity": "Plug",
@@ -347,6 +372,7 @@
             "name": "Leave empty for the usual name.",
             "temperature_entity": "Number, water heater or thermostat for the target temperature.",
             "time_entity": "Number for the cooking time. A kettle needs none.",
+            "mode_entity": "Only for kettles with their own mode: the select for boiling or heating. It is chosen to fit the temperature.",
             "start_entity": "Button, switch or script. Leave empty to always start at the device.",
             "words": "Only for “Other appliance”: comma-separated words that identify a step, for example: rice cooker",
             "plug_entity": "Switchable plug of the appliance. If it cannot be reached when setting it, power is cut briefly.",
@@ -361,6 +387,7 @@
             "name": "Name",
             "temperature_entity": "Temperature",
             "time_entity": "Time",
+            "mode_entity": "Mode",
             "start_entity": "Start",
             "words": "Words",
             "plug_entity": "Plug",
@@ -370,6 +397,7 @@
             "name": "Leave empty for the usual name.",
             "temperature_entity": "Number, water heater or thermostat for the target temperature.",
             "time_entity": "Number for the cooking time. A kettle needs none.",
+            "mode_entity": "Only for kettles with their own mode: the select for boiling or heating. It is chosen to fit the temperature.",
             "start_entity": "Button, switch or script. Leave empty to always start at the device.",
             "words": "Only for “Other appliance”: comma-separated words that identify a step, for example: rice cooker",
             "plug_entity": "Switchable plug of the appliance. If it cannot be reached when setting it, power is cut briefly.",

@@ -7,6 +7,7 @@ Assistant steuern kann, auch Geräte, die erst später dazukommen.
 from __future__ import annotations
 
 import asyncio
+import re
 from types import MappingProxyType
 from typing import Any
 
@@ -15,10 +16,12 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import APPLIANCE_NAMES, CONF_KIND, CONF_METER, CONF_NAME, CONF_PLUG, CONF_START, CONF_TEMPERATURE, CONF_TIME, CONF_WORDS, DOMAIN, SUBENTRY_APPLIANCE
+from .const import APPLIANCE_NAMES, CONF_KIND, CONF_METER, CONF_MODE, CONF_NAME, CONF_PLUG, CONF_START, CONF_TEMPERATURE, CONF_TIME, CONF_WORDS, DOMAIN, SUBENTRY_APPLIANCE
 from .power import bring_back
 
-_TIMEOUT = 20
+_TIMEOUT = 45
+_BOIL = re.compile(r"boil|koch|sied", re.I)
+_KEEP = re.compile(r"keep|warm|halt", re.I)
 _START = {"button": "press", "input_button": "press", "script": "turn_on", "switch": "turn_on", "input_boolean": "turn_on",
           "water_heater": "turn_on", "climate": "turn_on"}
 _THERMOSTATS = ("water_heater", "climate")
@@ -70,6 +73,15 @@ def _value(state: State, wanted: float, what: str, name: str) -> float:
     return value
 
 
+def pick_mode(state: State, boil: bool) -> str | None:
+    """Aufkochen oder auf Temperatur bringen? Manche Integrationen nennen nur Nummern, dann helfen ``mode_labels``."""
+    labels = state.attributes.get("mode_labels") or {}
+    options = {o: str(labels.get(o, o)) for o in state.attributes.get("options") or []}
+    if boil:
+        return next((o for o, x in options.items() if _BOIL.search(x) and not _KEEP.search(x)), None) or next((o for o, x in options.items() if _BOIL.search(x)), None)
+    return next((o for o, x in options.items() if not _BOIL.search(x) and re.search(r"heat|heiz|hitz|temp|warm|manu", x, re.I)), None)
+
+
 async def set_appliance(hass: HomeAssistant, wanted: str, temperature: int | None, minutes: int | None, start: bool) -> dict[str, Any]:
     sub = _find(hass, wanted)
     name, data = sub.title, sub.data
@@ -77,7 +89,8 @@ async def set_appliance(hass: HomeAssistant, wanted: str, temperature: int | Non
         raise HomeAssistantError(f"{name}: In den Einstellungen ist kein Start gewählt.")
     heat = data.get(CONF_TEMPERATURE) if temperature else ""
     clock = data.get(CONF_TIME) if minutes else ""
-    used = [i for i in (heat, clock, data.get(CONF_START) if start else "") if i]
+    mode = data.get(CONF_MODE) if heat else ""
+    used = [i for i in (heat, clock, mode, data.get(CONF_START) if start else "") if i]
     if not used:
         raise HomeAssistantError(f"{name}: Hier gibt es nichts einzustellen.")
     def missing() -> bool:
@@ -90,23 +103,27 @@ async def set_appliance(hass: HomeAssistant, wanted: str, temperature: int | Non
     if missing():
         raise HomeAssistantError(f"{name} ist nicht erreichbar. Steckt der Stecker und ist das Gerät im WLAN?")
 
-    calls: list[tuple[str, str, dict[str, Any]]] = []
+    calls: list[tuple[str, str, str, dict[str, Any]]] = []
     result: dict[str, Any] = {"name": name, "temperature": None, "minutes": None, "started": start, "restarted": restarted}
     if heat:
         result["temperature"] = value = _value(states[heat], temperature, "Die Temperatur", name)
         domain = heat.split(".")[0]
-        calls.append((domain, "set_temperature", {"temperature": value}) if domain in _THERMOSTATS else (domain, "set_value", {"value": value}))
+        calls.append((heat, domain, "set_temperature", {"temperature": value}) if domain in _THERMOSTATS else (heat, domain, "set_value", {"value": value}))
+        boil = value >= 100
+        if mode and (option := pick_mode(states[mode], boil)) is not None:
+            # Aufkochen zuletzt wählen: Eine neue Temperatur könnte den Modus sonst wieder umstellen
+            calls.insert(len(calls) if boil else 0, (mode, mode.split(".")[0], "select_option", {"option": option}))
     if clock:
         factor = {"s": 60, "sec": 60, "seconds": 60, "h": 1 / 60, "hours": 1 / 60}.get(states[clock].attributes.get("unit_of_measurement"), 1)
         value = _value(states[clock], minutes * factor, "Die Zeit", name)
         result["minutes"] = round(value / factor)
-        calls.append((clock.split(".")[0], "set_value", {"value": value}))
+        calls.append((clock, clock.split(".")[0], "set_value", {"value": value}))
     if start:
         domain = data[CONF_START].split(".")[0]
-        calls.append((domain, _START[domain], {}))
+        calls.append((data[CONF_START], domain, _START[domain], {}))
     try:
         async with asyncio.timeout(_TIMEOUT):
-            for (domain, service, values), entity_id in zip(calls, used, strict=True):
+            for entity_id, domain, service, values in calls:
                 await hass.services.async_call(domain, service, {"entity_id": entity_id, **values}, blocking=True)
     except TimeoutError as err:
         raise HomeAssistantError(f"{name} antwortet nicht. Bitte am Gerät nachsehen, ob es läuft.") from err

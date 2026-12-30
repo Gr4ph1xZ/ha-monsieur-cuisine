@@ -15,6 +15,7 @@ from homeassistant.util.dt import utcnow
 from .const import (
     ATTR_ADD_SETTINGS,
     ATTR_AI_TASK,
+    ATTR_CATALOG,
     ATTR_DRY_RUN,
     ATTR_INSTRUCTION,
     ATTR_RECIPE,
@@ -24,8 +25,10 @@ from .const import (
     CONF_MACHINE_METER,
     CONF_MACHINE_PLUG,
     CONF_MEALS,
+    CONF_PANTRY,
     CONF_SHOPPING,
     CONF_STT,
+    DATA_CATALOG,
     DATA_EXTRAS,
     DATA_LIVE,
     DOMAIN,
@@ -40,6 +43,7 @@ from .const import (
     SERVICE_REFRESH_PICTURES,
     SERVICE_SHOPPING,
     SERVICE_SUGGEST_CHANGE,
+    SERVICE_SUGGEST_RECIPES,
     SERVICE_UNPLAN_MEAL,
     SERVICE_UPDATE_RECIPE,
     SERVICE_WAKE,
@@ -48,12 +52,14 @@ from .appliances import appliances, set_appliance
 from .extras import Extras, basis
 from .mcbridge import build_payload, recipe_from_api
 from .mcbridge.appliances import suggest
+from .mcbridge.catalog import catalog_summary, recipe_from_catalog
 from .mcbridge.client import McApiError
 from .mcbridge.models import Recipe
 from .mcbridge.estimate import apply_estimate, apply_times, build_estimate, build_times, gaps, needs_estimate, steps_without_time, without_amount
 from .mcbridge.sources import minutes_in_steps
 from .power import powered_off, restart, wait_for
 from .meals import get_plan, plan_meal, unplan_meal
+from .pantry import fill_index, get_stock, suggest_recipes, urgent
 from .mcbridge.shopping import learn, plan, suggestions
 from .mcbridge.translator import make_title
 from .mcbridge.edit import (
@@ -108,7 +114,25 @@ def _extras(hass: HomeAssistant) -> Extras:
     return hass.data[DOMAIN][DATA_EXTRAS]
 
 
-async def get_recipe(hass: HomeAssistant, client: Any, recipe_id: int) -> dict[str, Any]:
+async def _from_catalog(hass: HomeAssistant, client: Any, recipe_id: int, catalog: bool) -> dict[str, Any] | None:
+    """Katalogrezept, falls es keines der eigenen ist. Der Wochenplaner enthält beides, ohne es zu unterscheiden."""
+    if not catalog:
+        if _extras(hass).is_own(recipe_id):
+            return None
+        try:
+            await client.get_own_recipe(recipe_id)
+            return None
+        except McApiError:
+            pass
+    return hass.data[DOMAIN].get(DATA_CATALOG, {}).get(recipe_id) or await client.get_recipe(recipe_id)
+
+
+async def get_recipe(hass: HomeAssistant, client: Any, recipe_id: int, catalog: bool = False) -> dict[str, Any]:
+    if data := await _from_catalog(hass, client, recipe_id, catalog):
+        edit = to_edit(recipe_from_catalog(data))
+        return {**catalog_summary(data), "catalog": True, "recipe": edit, "classic": [], "pictures": [], "video": "", "clip": "",
+                "private": True, "outdated": False, "appliances": suggest(edit["steps"], appliances(hass)),
+                "not_editable": "Dieses Rezept stammt aus dem Monsieur-Cuisine-Katalog. Eingeplant steht es im Wochenplaner der Maschine."}
     data = await _load(client, recipe_id)
     recipe = recipe_from_api(data)
     edit, view, devices = to_edit(recipe), _extras(hass).view(recipe_id, recipe), appliances(hass)
@@ -293,9 +317,10 @@ async def put_on_list(hass: HomeAssistant, title: str, ingredients: list[dict[st
     return len(todo)
 
 
-async def shop_recipe(hass: HomeAssistant, client: Any, recipe_id: int, selected: list[int] | None, dry_run: bool) -> dict[str, Any]:
+async def shop_recipe(hass: HomeAssistant, client: Any, recipe_id: int, selected: list[int] | None, dry_run: bool, catalog: bool = False) -> dict[str, Any]:
     """``selected``: Nummern der gewünschten Zutaten ab 0. Ohne Angabe alles außer Vorräten."""
-    recipe, extras = recipe_from_api(await _load(client, recipe_id)), _extras(hass)
+    found = await _from_catalog(hass, client, recipe_id, catalog)
+    recipe, extras = recipe_from_catalog(found) if found else recipe_from_api(await _load(client, recipe_id)), _extras(hass)
     ingredients = [{"name": i.name, "amount": i.amount, "unit": i.unit} for g in recipe.groups for i in g.ingredients]
     result = {"recipe_id": recipe_id, "title": recipe.title}
     if dry_run:
@@ -339,10 +364,38 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
 
     async def listing(client: Any) -> dict[str, Any]:
         # Damit die Karte nur zeigt, was eingerichtet ist
-        return {**await list_recipes(client), "features": {
+        own, extras, stock = await list_recipes(client), _extras(hass), []
+        for r in own["recipes"]:
+            r["ingredients"] = extras.ingredients(r["id"], r["updated"])
+        if missing := sum(r["ingredients"] is None for r in own["recipes"]):
+            index(client, own["recipes"])
+        try:
+            stock = urgent(await get_stock(hass, _option(hass, CONF_PANTRY)))
+        except HomeAssistantError as err:
+            _LOGGER.warning("MC: Vorrat nicht lesbar: %s", err)
+        return {**own, "indexing": missing, "expiring": stock, "features": {
             "ai": bool(ai_entities(hass, None)), "speech": _option(hass, CONF_STT), "shopping_list": bool(_option(hass, CONF_SHOPPING)),
             "pictures": can_see(), "appliances": [d["name"] for d in appliances(hass)],
-            "meal_calendar": bool(_option(hass, CONF_MEALS)), "wake": bool(_option(hass, CONF_MACHINE_PLUG))}}
+            "meal_calendar": bool(_option(hass, CONF_MEALS)), "wake": bool(_option(hass, CONF_MACHINE_PLUG)), "pantry": bool(_option(hass, CONF_PANTRY))}}
+
+    indexing: list[Any] = []
+
+    def index(client: Any, own: list[dict[str, Any]]) -> None:
+        """Zutaten im Hintergrund nachladen, damit die Liste sofort da ist."""
+        if not indexing or indexing[-1].done():
+            indexing[:] = [hass.async_create_background_task(fill_index(client, _extras(hass), own), f"{DOMAIN} index")]
+
+    async def what_to_cook(client: Any, data: dict[str, Any]) -> dict[str, Any]:
+        stock = await get_stock(hass, _option(hass, CONF_PANTRY))
+        devices = (account(hass)["coordinator"].data or {}).get("devices", {}).values()
+        device = next((m[0] for d in devices if (m := re.search(r"MC\d\.\d", d.get("modelName") or ""))), "")
+        if data["stock_only"]:
+            return {"stock": stock}
+        return {"stock": stock, **await suggest_recipes(hass, client, _extras(hass), (await list_recipes(client))["recipes"], stock, data["ingredients"],
+                                                        hass.data[DOMAIN].setdefault(DATA_CATALOG, {}), device)}
+
+    register(SERVICE_SUGGEST_RECIPES, {vol.Optional("ingredients", default=[]): vol.All(cv.ensure_list, [cv.string]), vol.Optional("stock_only", default=False): cv.boolean},
+             what_to_cook, SupportsResponse.ONLY)
 
     async def wake(call: ServiceCall) -> ServiceResponse:
         """Die Maschine schaltet sich nach einigen Minuten ganz ab. Strom weg und wieder an weckt sie."""
@@ -446,13 +499,13 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
 
     register(SERVICE_LIST_RECIPES, {}, lambda c, d: listing(c), SupportsResponse.ONLY)
     register(SERVICE_SHOPPING, {**_ID, vol.Optional(ATTR_SELECTED): [vol.All(vol.Coerce(int), vol.Range(min=0))],
-                                vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean},
-             lambda c, d: shop_recipe(hass, c, d[ATTR_RECIPE_ID], d.get(ATTR_SELECTED), d[ATTR_DRY_RUN]), SupportsResponse.OPTIONAL)
+                                vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean, vol.Optional(ATTR_CATALOG, default=False): cv.boolean},
+             lambda c, d: shop_recipe(hass, c, d[ATTR_RECIPE_ID], d.get(ATTR_SELECTED), d[ATTR_DRY_RUN], d[ATTR_CATALOG]), SupportsResponse.OPTIONAL)
     register(SERVICE_CREATE_VERSIONS, {**_ID, vol.Optional(ATTR_AI_TASK): cv.entities_domain("ai_task")},
              lambda c, d: create_versions(hass, c, d[ATTR_RECIPE_ID], ai_entities(hass, d.get(ATTR_AI_TASK)), ask),
              SupportsResponse.OPTIONAL, writes=True)
     register(SERVICE_REFRESH_PICTURES, {**_ID, vol.Optional(ATTR_URL): cv.url}, pictures, SupportsResponse.OPTIONAL, writes=True)
-    register(SERVICE_GET_RECIPE, _ID, lambda c, d: get_recipe(hass, c, d[ATTR_RECIPE_ID]), SupportsResponse.ONLY)
+    register(SERVICE_GET_RECIPE, {**_ID, vol.Optional(ATTR_CATALOG, default=False): cv.boolean}, lambda c, d: get_recipe(hass, c, d[ATTR_RECIPE_ID], d[ATTR_CATALOG]), SupportsResponse.ONLY)
     register(SERVICE_UPDATE_RECIPE, {**_ID, vol.Required(ATTR_RECIPE): dict},
              update, SupportsResponse.OPTIONAL, writes=True)
     register(SERVICE_SUGGEST_CHANGE,

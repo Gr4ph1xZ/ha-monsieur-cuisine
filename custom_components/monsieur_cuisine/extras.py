@@ -51,6 +51,21 @@ class Extras:
         self._data["skipped"] = value
         await self._store.async_save(self._data)
 
+    def ingredients(self, recipe_id: int, updated: str) -> list[str] | None:
+        """Zutaten eines eigenen Rezepts, falls sie für diesen Stand schon bekannt sind."""
+        entry = self._data.get("index", {}).get(str(recipe_id))
+        return entry[1] if entry and entry[0] == updated else None
+
+    def is_own(self, recipe_id: int) -> bool:
+        return str(recipe_id) in self._data.get("index", {})
+
+    async def set_ingredients(self, new: dict[int, tuple[str, list[str]]], existing: set[int]) -> None:
+        index = self._data.get("index", {})
+        kept = {k: v for k, v in index.items() if int(k) in existing}
+        if new or len(kept) != len(index):
+            self._data["index"] = kept | {str(k): list(v) for k, v in new.items()}
+            await self._store.async_save(self._data)
+
     def get(self, recipe_id: int) -> dict[str, Any]:
         return self._data.get("recipes", {}).get(str(recipe_id), {})
 

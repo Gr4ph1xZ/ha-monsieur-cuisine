@@ -49,6 +49,8 @@ from .const import (
     CONF_MACHINE_PLUG,
     CONF_MEALS,
     CONF_METER,
+    CONF_MODE,
+    CONF_PANTRY,
     CONF_NAME,
     CONF_PLUG,
     CONF_START,
@@ -325,6 +327,7 @@ class McOptionsFlow(OptionsFlow):
                       CONF_VISION: user_input.get(CONF_VISION) or "",
                       CONF_SHOPPING: user_input.get(CONF_SHOPPING) or "",
                       CONF_MEALS: user_input.get(CONF_MEALS) or "",
+                      CONF_PANTRY: user_input.get(CONF_PANTRY) or "",
                       CONF_MACHINE_PLUG: user_input.get(CONF_MACHINE_PLUG) or "",
                       CONF_MACHINE_METER: user_input.get(CONF_MACHINE_METER) or ""}
             )
@@ -366,6 +369,10 @@ class McOptionsFlow(OptionsFlow):
                     description={"suggested_value": options.get(CONF_MEALS) or None},
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
                 vol.Optional(
+                    CONF_PANTRY,
+                    description={"suggested_value": options.get(CONF_PANTRY) or None},
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="todo")),
+                vol.Optional(
                     CONF_MACHINE_PLUG,
                     description={"suggested_value": options.get(CONF_MACHINE_PLUG) or None},
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="switch")),
@@ -389,7 +396,7 @@ class ApplianceFlow(ConfigSubentryFlow):
     def _form(self, step: str, user_input: dict[str, Any] | None, current: dict[str, Any]) -> SubentryFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            data = {CONF_KIND: user_input[CONF_KIND], **{k: (user_input.get(k) or "").strip() for k in (CONF_NAME, CONF_TEMPERATURE, CONF_TIME, CONF_START, CONF_WORDS, CONF_PLUG, CONF_METER)}}
+            data = {CONF_KIND: user_input[CONF_KIND], **{k: (user_input.get(k) or "").strip() for k in (CONF_NAME, CONF_TEMPERATURE, CONF_TIME, CONF_MODE, CONF_START, CONF_WORDS, CONF_PLUG, CONF_METER)}}
             if not (data[CONF_TEMPERATURE] or data[CONF_START]):
                 errors["base"] = "nothing_to_control"
             elif data[CONF_KIND] == "other" and not data[CONF_WORDS]:
@@ -412,6 +419,7 @@ class ApplianceFlow(ConfigSubentryFlow):
             vol.Optional(CONF_NAME, description={"suggested_value": current.get(CONF_NAME, "")}): selector.TextSelector(),
             **optional(CONF_TEMPERATURE, ["number", "input_number", "water_heater", "climate"]),
             **optional(CONF_TIME, ["number", "input_number"]),
+            **optional(CONF_MODE, ["select", "input_select"]),
             **optional(CONF_START, ["button", "input_button", "script", "switch", "input_boolean", "water_heater", "climate"]),
             vol.Optional(CONF_WORDS, description={"suggested_value": current.get(CONF_WORDS, "")}): selector.TextSelector(),
             **optional(CONF_PLUG, ["switch"]),
