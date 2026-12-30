@@ -352,9 +352,13 @@ _WEIGH = re.compile(r"\b(?:ab|ein)?wiegen\b|\b(?:ab|ein)gewogen|\babmessen\b|\bb
 def _used(r: Recipe, texts: list[str]) -> list[list[Ingredient]]:
     out: list[list[Ingredient]] = [[] for _ in texts]
     low = [_plain(t) for t in texts]
+    seen: dict[str, int] = {}
     for i in (i for g in r.groups for i in g.ingredients):
         word = _keyword(i.name)
-        place = next((n for n, t in enumerate(low) if word and re.search(rf"\b{re.escape(word)}|{re.escape(word)}\w{{0,2}}\b", t)), None)
+        places = [n for n, t in enumerate(low) if word and re.search(rf"\b{re.escape(word)}|{re.escape(word)}\w{{0,2}}\b", t)]
+        # Steht eine Zutat zweimal in der Liste (Teig und Belag), gehört die zweite zur nächsten Erwähnung
+        place = places[min(seen.get(word, 0), len(places) - 1)] if places else None
+        seen[word] = seen.get(word, 0) + 1
         if place is None:  # "Alles verrühren"
             place = next((n for n, t in enumerate(low) if _REST.search(t)), None)
         if place is not None:
