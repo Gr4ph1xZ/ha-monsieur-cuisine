@@ -71,6 +71,12 @@ def test_machine_steps_name_amounts():
     assert r.steps[-1].description == "Alles verrühren."
 
 
+def test_decimal_comma_is_not_a_missing_amount():
+    r = Recipe(title="Dip", groups=[IngredientGroup("Zutaten", [Ingredient("Sambal Oelek", "0.5", "TL")])], steps=[Step("Rühren", "0,5 TL Sambal Oelek zugeben.")])
+    name_amounts(r)
+    assert r.steps[0].description == "0,5 TL Sambal Oelek zugeben."
+
+
 def test_weighing_without_a_name_is_refused():
     with pytest.raises(ValueError, match="Name der Zutat"):
         adapted({"steps": [*GOOD["steps"], {"title": "Alles einwiegen", "text": "Alles einwiegen.", "setting": {"weight": 800}}]}, lasagne())
