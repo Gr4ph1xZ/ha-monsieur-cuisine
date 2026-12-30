@@ -60,6 +60,7 @@ Regeln:
 - Jede Zutat, die in Gramm angegeben ist (ab 5 g), bekommt einen eigenen Schritt mit "setting": {"weight": Gramm}, auf 5 g gerundet, direkt bevor sie gebraucht wird. Gewogen wird direkt im Mixbehälter: Einwiegen ist zugleich Zugeben, also kein weiterer Schritt "zugeben". Das gilt auch für Flüssigkeiten und für Zutaten, die danach in eine Pfanne, Schüssel oder auf ein Blech kommen.
 - Stücke, die ganz bleiben sollen (Spalten, Scheiben, große Würfel, Ofenkartoffeln, Belag), schneidet, wendet und vermengt man von Hand. Die Maschine nur dort einsetzen, wo es das Gericht nicht schlechter macht.
 - Nach dem Kochen oder Anbraten ist der Inhalt heiß und spritzt: danach höchstens Stufe 3. Nur Pürieren darf schneller sein, mit eingesetztem Messbecher. Käse und anderes vorher reiben und umfüllen; Reibekäse ist schon gerieben.
+- Jeder Schritt nennt seine Zutaten beim Namen und mit Menge ("2 Knoblauchzehen und 1 EL Olivenöl zugeben"). Nie nur "alles einwiegen", "die Zutaten zugeben" oder "die Gewürze" schreiben. Jeder Wiegeschritt gilt für genau eine Zutat.
 - Mengen in EL, TL, Prisen und Stück ohne Waage zugeben ("setting": null).
 - Zerkleinern, Mixen, Rühren, Kneten, Anbraten, Kochen, Köcheln: "setting": {"time_s": Sekunden, "temperature": 0 bis 130, "speed": 0 bis 10, "reverse": true/false}. Nur ganze Zahlen, ohne Erhitzen temperature 0. Zwiebeln, Knoblauch und Karotten zerkleinert das eingebaute Messer der Maschine, in groben Stücken hineingeben.
 - Backofen, Airfryer, Kühlschrank und Belegen: "setting": null. Nichts davon weglassen.
@@ -79,6 +80,7 @@ Antworte ausschließlich mit {"steps": [{"title": "...", "text": "...", "von": N
 Regeln:
 - Zutaten, Mengen und Portionen nicht ändern. Backzeiten und Backtemperaturen bleiben gleich.
 - Statt Stufe und Linkslauf die Tätigkeit beschreiben ("bei mittlerer Hitze 3 Minuten anbraten"). Reine Wiegeschritte weglassen, die Menge im Text nennen.
+- Jeder Schritt nennt seine Zutaten beim Namen und mit Menge, nie nur "alles" oder "die Zutaten".
 - 3 bis 10 Schritte, ganze Sätze, "text" höchstens 230 Zeichen, Titel höchstens 60 Zeichen und nie abgekürzt.
 - Fleisch, Geflügel, Fisch und Eier sicher durchgaren.
 """
@@ -323,7 +325,18 @@ _REST = re.compile(r"\balle[sn]?\b|\bzutaten\b|\brestliche")
 
 def uses(r: Recipe, texts: list[str]) -> list[list[str]]:
     """Je Schritt die Zutaten, die dort zum ersten Mal vorkommen."""
-    out: list[list[str]] = [[] for _ in texts]
+    return [[_need(i) for i in found] for found in _used(r, texts)]
+
+
+def _need(i: Ingredient) -> str:
+    return re.sub(r"\((?:n|en|e|r|er|s)\)", "", _ingredient(i))
+
+
+_WEIGH = re.compile(r"\b(?:ab|ein)?wiegen\b|\b(?:ab|ein)gewogen|\babmessen\b|\bbereit(?:legen|stellen)\b|\bvorbereiten\b")
+
+
+def _used(r: Recipe, texts: list[str]) -> list[list[Ingredient]]:
+    out: list[list[Ingredient]] = [[] for _ in texts]
     low = [_plain(t) for t in texts]
     for i in (i for g in r.groups for i in g.ingredients):
         word = _keyword(i.name)
@@ -331,8 +344,30 @@ def uses(r: Recipe, texts: list[str]) -> list[list[str]]:
         if place is None:  # "Alles verrühren"
             place = next((n for n, t in enumerate(low) if _REST.search(t)), None)
         if place is not None:
-            out[place].append(_ingredient(i))
+            out[place].append(i)
+    for n, t in enumerate(low):
+        if _REST.search(t) and _WEIGH.search(t) and "restliche" not in t:  # "Alles abwiegen": die ganze Liste
+            out[n] = [i for g in r.groups for i in g.ingredients]
     return out
+
+
+def name_amounts(r: Recipe) -> None:
+    """Fehlende Mengen an den Schritt anhängen, in dem die Zutat gebraucht wird: Die Maschine zeigt nur den Schritt."""
+    needed = _used(r, [f"{s.title} {s.description}" for s in r.steps])
+    steps: list[Step] = []
+    for s, items in zip(r.steps, needed, strict=True):
+        text = f"{s.title} {s.description}"
+        low = _plain(text)
+        missing = [i for i in items if (i.amount and not re.search(rf"(?<!\d){re.escape(str(i.amount))}(?!\d)", text)) or _keyword(i.name) not in low]
+        if missing and not (s.setting and s.setting.mode == "scale"):
+            extra = f"Zutaten: {', '.join(_need(i) for i in missing)}."
+            joined = f"{s.description or s.title} {extra}"
+            if len(joined) <= MAX_DESCRIPTION:
+                s.description = joined
+            else:  # passt nicht mehr dazu: Liste davor
+                steps += [Step(title="Diese Zutaten zugeben", description=c, source=s.source) for c in _chunks(extra)]
+        steps.append(s)
+    r.steps = steps
 
 
 def add_missing_scales(r: Recipe) -> int:
@@ -402,6 +437,9 @@ def adapted(answer: Any, base: Recipe) -> Recipe:
         if "mit dem rühraufsatz" in text and re.search(r"zerklein|hacken|raspeln|pürier", text):
             raise ValueError("Zerkleinert wird mit dem Messer, nie mit dem Rühraufsatz")
         if m.mode == "scale":
+            named = _plain(text)
+            if not any((w := _keyword(i.name)) and w in named for g in base.groups for i in g.ingredients):
+                raise ValueError(f"Schritt {n}: Beim Wiegen fehlt der Name der Zutat")
             m.weight = max(5, round(m.weight / 5) * 5)  # die Waage zeigt 5-g-Schritte
         elif not m.time_s:
             raise ValueError(f"Schritt {n}: Zeit fehlt")
@@ -411,6 +449,7 @@ def adapted(answer: Any, base: Recipe) -> Recipe:
             raise ValueError(f"Schritt {n}: zu hohe Stufe, der Inhalt ist vom Kochen noch heiß und spritzt")
         hot = hot or m.temperature > _HOT
     add_missing_scales(new)
+    name_amounts(new)
     if not any(s.setting for s in new.steps):
         raise ValueError("Es wird weder die Waage noch eine Stufe benutzt")
     new.warnings.append("Stufen und Zeiten hat eine KI geschätzt – beim ersten Mal bitte dabeibleiben und nachsehen.")
@@ -434,6 +473,7 @@ def scales_only(base: Recipe) -> Recipe:
         s.source = n
     new.warnings = []
     add_missing_scales(new)
+    name_amounts(new)
     return new
 
 
