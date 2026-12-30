@@ -69,7 +69,7 @@ from .const import (
 from .cookidoo_fetch import cookidoo_headers_for_url
 from .cookidoo_http import ensure_cookidoo_view
 from .extras import Extras, ensure_extras
-from .manage import ask_version, create_classic, preselected, put_on_list, register_manage_services
+from .manage import ask_version, create_classic, estimate_amounts, preselected, put_on_list, register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
@@ -85,7 +85,7 @@ from .mcbridge.ai_extract import (
     parse_answer,
     parse_idea,
 )
-from .mcbridge.edit import add_missing_scales, has_machine_steps, name_amounts, scales_only
+from .mcbridge.edit import add_missing_scales, has_machine_steps, mark_estimates, name_amounts, scales_only
 from .mcbridge.article import find_linked_recipe, recipe_links, same_dish
 from .mcbridge.client import JwtAuth, McApiError, McClient
 from .mcbridge.models import Recipe
@@ -655,9 +655,11 @@ async def _two_versions(hass: HomeAssistant, call: ServiceCall, recipe: Recipe) 
     async def ask(entity_id: str, task: str, instructions: str) -> Any:
         return await _ask_ai(hass, entity_id, task, instructions)
 
+    await estimate_amounts(recipe, entities, ask)
     if has_machine_steps(recipe):
         add_missing_scales(recipe)
         name_amounts(recipe)
+        mark_estimates(recipe)
         try:
             return recipe, await create_classic(recipe, entities, ask) if entities else None
         except HomeAssistantError as err:

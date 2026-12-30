@@ -36,17 +36,21 @@ from .extras import Extras, basis
 from .mcbridge import build_payload, recipe_from_api
 from .mcbridge.client import McApiError
 from .mcbridge.models import Recipe
+from .mcbridge.estimate import apply_estimate, build_estimate, needs_estimate
 from .mcbridge.shopping import learn, plan, suggestions
 from .mcbridge.translator import make_title
 from .mcbridge.edit import (
     MAX_WISH,
     adapted,
+    add_missing_scales,
     build_adapt_instructions,
     build_change_instructions,
     changes,
     from_edit,
     has_machine_steps,
     made_classic,
+    mark_estimates,
+    name_amounts,
     not_editable,
     parse_change,
     summary,
@@ -127,6 +131,22 @@ async def ask_version(base: Recipe, entities: list[str], ask: Any, classic: bool
     raise HomeAssistantError(f"Die KI hat keine brauchbare Version geliefert: {error}")
 
 
+async def estimate_amounts(recipe: Recipe, entities: list[str], ask: Any) -> bool:
+    """Fehlende Mengen in ``recipe`` schätzen und markieren. Gelingt das nicht, bleibt das Rezept, wie es ist."""
+    if not needs_estimate(recipe):
+        return False
+    for entity_id in entities:
+        for _ in range(2):
+            try:
+                return apply_estimate(await ask(entity_id, "Mengen schätzen", build_estimate(recipe)), recipe) > 0
+            except ValueError as err:
+                _LOGGER.warning("MC: Schätzung von %s unbrauchbar: %s", entity_id, err)
+            except (HomeAssistantError, TimeoutError) as err:
+                _LOGGER.warning("MC: Keine Schätzung von %s: %s", entity_id, err or "Zeitüberschreitung")
+                break
+    return False
+
+
 async def create_classic(machine: Recipe, entities: list[str], ask: Any) -> Recipe:
     return await ask_version(machine, entities, ask, classic=True)
 
@@ -142,8 +162,14 @@ async def create_versions(hass: HomeAssistant, client: Any, recipe_id: int, enti
         if step.title.endswith("…") and step.description:  # von früheren Versionen abgeschnitten
             step.title = make_title(step.description)
     fresh = bool(entry.get("classic")) and entry.get("basis") == basis(recipe)
+    estimated = await estimate_amounts(recipe, entities, ask)
     if has_machine_steps(recipe) and not fresh:
         machine, classic = recipe, await create_classic(recipe, entities, ask)
+        if estimated:
+            add_missing_scales(machine)
+            name_amounts(machine)
+            mark_estimates(machine)
+            await client.update_recipe(recipe_id, build_payload(machine, status=data["status"], existing=data))
     else:
         classic = recipe
         if fresh:  # die Maschinenversion neu schreiben
