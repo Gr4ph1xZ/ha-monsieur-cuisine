@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -27,8 +28,14 @@ def _watt(hass: HomeAssistant, meter: str) -> float | None:
     return value * 1000 if value is not None and state.attributes.get("unit_of_measurement") == "kW" else value
 
 
-def powered_off(hass: HomeAssistant, meter: str) -> bool:
-    """Der Strommesser weiß früher als die Cloud, dass ein Gerät aus ist. Ohne Messwert: nein."""
+def powered_off(hass: HomeAssistant, meter: str, seen: datetime | None = None) -> bool:
+    """Der Strommesser weiß früher als die Cloud, dass ein Gerät aus ist. Ohne Messwert: nein.
+
+    ``seen``: letzte Meldung des Geräts selbst. Ist sie jünger als der Messwert, gilt sie,
+    denn viele Steckdosen messen nur alle paar Minuten.
+    """
+    if seen and (state := hass.states.get(meter)) and seen > state.last_reported:
+        return False
     return (watt := _watt(hass, meter)) is not None and watt < ON_WATT
 
 

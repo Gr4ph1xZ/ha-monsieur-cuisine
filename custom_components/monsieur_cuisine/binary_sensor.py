@@ -60,7 +60,7 @@ class McCloudConnection(McDeviceEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        if powered_off(self.hass, self._meter):
+        if powered_off(self.hass, self._meter, self._live.last_event if self._live else None):
             return False
         return self.device.get("iotConnectionStatus") == "CONNECT" or bool(self._live and self._live.online)
 

@@ -352,7 +352,7 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
         meter = _option(hass, CONF_MACHINE_METER)
 
         def awake() -> bool:
-            return not powered_off(hass, meter) and (live.online or any(d.get("iotConnectionStatus") == "CONNECT" for d in (devices.data or {}).get("devices", {}).values()))
+            return not powered_off(hass, meter, live.last_event) and (live.online or any(d.get("iotConnectionStatus") == "CONNECT" for d in (devices.data or {}).get("devices", {}).values()))
 
         await devices.async_refresh()
         if awake():
