@@ -7,9 +7,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "monsieur_cuisine"))
 
 from mcbridge.edit import adapted, scales_only, uses  # noqa: E402
-from mcbridge.estimate import apply_estimate, apply_times, build_estimate, build_times, needs_estimate, steps_without_time  # noqa: E402
-from mcbridge.models import Ingredient, IngredientGroup, Recipe, Step  # noqa: E402
+from mcbridge.estimate import apply_estimate, apply_times, build_estimate, build_times, gaps, needs_estimate, steps_without_time  # noqa: E402
+from mcbridge.models import Ingredient, IngredientGroup, MachineSetting, Recipe, Step  # noqa: E402
 from mcbridge.shopping import plan  # noqa: E402
+from mcbridge.sources import minutes_in_steps  # noqa: E402
 
 
 def bread():
@@ -61,7 +62,6 @@ def test_incomplete_estimate_changes_nothing(bad):
 def test_times_are_estimated_and_marked():
     r = bread()
     r.steps += [Step("Backen", "Die Kuchen im Backofen backen."), Step("Braten", "Tofu 5 Minuten anbraten."), Step("Kochen", "Soße kochen.")]
-    assert steps_without_time(r) == []  # nur bei geschätzten Rezepten
     apply_estimate(GOOD, r)
     assert steps_without_time(r) == [3, 5] and "gesucht" in build_times(r)
     assert apply_times({"times": [{"step": 3, "minutes": 25, "temperature": 200}, {"step": 4, "minutes": 9}, {"step": 5, "minutes": 10, "temperature": None, "heat": "kleine"}]}, r) == 2
@@ -78,7 +78,39 @@ def test_same_ingredient_in_dough_and_topping():
     assert uses(r, ["Mehl und Kräuter kneten.", "Backen.", "Mit Kräutern bestreuen."]) == [["10 g Kräuter", "9 g Mehl"], [], ["5 g Kräuter"]]
 
 
-def test_only_when_much_is_missing():
+def test_single_missing_amount_is_estimated_but_not_salt():
     r = bread()
-    r.groups[0].ingredients = [Ingredient("Mehl", "200", "g"), Ingredient("Butter", "50", "g"), Ingredient("Petersilie"), Ingredient("Salz")]
+    r.groups[0].ingredients = [Ingredient("Mehl", "200", "g"), Ingredient("Olivenöl"), Ingredient("Salz")]
     assert not needs_estimate(r)
+    r.groups[0].ingredients += [Ingredient("lauwarmes Wasser")]
+    assert needs_estimate(r)
+    with pytest.raises(ValueError):
+        apply_estimate({"amounts": []}, r)
+    assert apply_estimate({"amounts": [{"nr": 4, "amount": 120, "unit": "ml"}]}, r) == 1
+    assert r.description == "Einzelne Mengen geschätzt." and "nicht alle Mengen" in r.warnings[-1]
+
+
+def test_oven_step_without_temperature():
+    r = bread()
+    r.steps = [Step("Backen", "25 Minuten im Ofen backen."), Step("Kochen", "Reis kochen."), Step("Ruhen", "Nach 15 Minuten abgießen.")]
+    answer = {"times": [{"step": 1, "minutes": 99, "temperature": 190}, {"step": 2, "minutes": None}]}
+    assert apply_times(answer, r) == 1
+    assert [s.description for s in r.steps[:2]] == ["25 Minuten im Ofen backen. Bei 190 °C (geschätzt).", "Reis kochen."]
+    r.steps = [Step("Vorheizen", "Ofen auf 200 °C vorheizen."), Step("Backen", "25 Minuten backen.")]
+    assert steps_without_time(r) == []
+
+
+def test_gaps_name_unused_ingredients_and_missing_times():
+    r = bread()
+    r.groups[0].ingredients = [Ingredient("Mehl", "200", "g"), Ingredient("Olivenöl", "2", "EL"), Ingredient("Petersilie", "1", "EL")]
+    r.steps = [Step("Teig", "Mehl und Öl verkneten."), Step("Backen", "Bei 200 °C backen.")]
+    assert gaps(r) == ["Petersilie kommt in keinem Schritt vor", "in Schritt 2 fehlt die Zeit"]
+    r.steps = [Step("Teig", "Mehl, Öl und Petersilie verkneten."), Step("Backen", "Bei 200 °C 20 Minuten backen.")]
+    assert gaps(r) == []
+
+
+def test_total_time_counts_text_and_machine_once():
+    r = bread()
+    r.steps = [Step("Kochen", "10 Minuten kochen.", MachineSetting(time_s=600, temperature=100, speed=1)),
+               Step("Rühren", "Rühren.", MachineSetting(time_s=300, temperature=0, speed=1)), Step("Backen", "20–25 Minuten backen.")]
+    assert minutes_in_steps(r) == 40
