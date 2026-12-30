@@ -36,10 +36,12 @@ from .extras import Extras, basis
 from .mcbridge import build_payload, recipe_from_api
 from .mcbridge.client import McApiError
 from .mcbridge.models import Recipe
-from .mcbridge.estimate import apply_estimate, apply_times, build_estimate, build_times, needs_estimate, steps_without_time
+from .mcbridge.estimate import apply_estimate, apply_times, build_estimate, build_times, gaps, needs_estimate, steps_without_time, without_amount
+from .mcbridge.sources import minutes_in_steps
 from .mcbridge.shopping import learn, plan, suggestions
 from .mcbridge.translator import make_title
 from .mcbridge.edit import (
+    ESTIMATED,
     MAX_WISH,
     adapted,
     add_missing_scales,
@@ -115,12 +117,20 @@ async def ask_version(base: Recipe, entities: list[str], ask: Any, classic: bool
     if not entities:
         raise HomeAssistantError("Bitte zuerst in den Einstellungen der Integration eine KI auswählen.")
     error = ""
+    best: tuple[list[str], Recipe] | None = None
     for entity_id in entities:
         problem = ""
         for _ in range(2):
             try:
                 answer = await ask(entity_id, "Rezept umschreiben", build_adapt_instructions(to_edit(base), classic, problem))
-                return made_classic(answer, base) if classic else adapted(answer, base)
+                new = made_classic(answer, base) if classic else adapted(answer, base)
+                missing = gaps(new)
+                if best is None or len(missing) < len(best[0]):
+                    best = missing, new
+                if not missing:
+                    return new
+                problem = "; ".join(missing)[:300]
+                _LOGGER.info("MC: Version von %s hat Lücken: %s", entity_id, problem)
             except ValueError as err:
                 error = problem = str(err)[:200]
                 _LOGGER.warning("MC: Version von %s unbrauchbar: %s", entity_id, error)
@@ -128,6 +138,9 @@ async def ask_version(base: Recipe, entities: list[str], ask: Any, classic: bool
                 error = str(err) or "Die KI hat nicht rechtzeitig geantwortet"
                 _LOGGER.warning("MC: Keine Version von %s: %s", entity_id, error)
                 break
+        if best:  # brauchbar, wenn auch nicht lückenlos
+            best[1].warnings += [f"Bitte prüfen: {m}." for m in best[0] if "keinem Schritt" in m]
+            return best[1]
     raise HomeAssistantError(f"Die KI hat keine brauchbare Version geliefert: {error}")
 
 
@@ -144,11 +157,13 @@ async def estimate_amounts(recipe: Recipe, entities: list[str], ask: Any) -> boo
             except (HomeAssistantError, TimeoutError) as err:
                 _LOGGER.warning("MC: Keine Schätzung von %s: %s", entity_id, err or "Zeitüberschreitung")
                 break
+    names = ", ".join(i.name for i in without_amount(recipe))
+    recipe.warnings.append(f"Diese Mengen fehlen und konnten nicht geschätzt werden: {names}.")
     return False
 
 
 async def estimate_times(recipe: Recipe, entities: list[str], ask: Any) -> None:
-    """Bei geschätzten Rezepten auch fehlende Zeiten und Temperaturen ergänzen."""
+    """Fehlende Zeiten und Temperaturen ergänzen und als geschätzt markieren."""
     if not steps_without_time(recipe):
         return
     for entity_id in entities:
@@ -188,6 +203,8 @@ async def create_versions(hass: HomeAssistant, client: Any, recipe_id: int, enti
             classic = from_edit({"steps": [{**s, "setting": None} for s in entry["classic"]]}, recipe)
         await estimate_times(classic, entities, ask)
         machine = await ask_version(classic, entities, ask)
+        if any(f"({ESTIMATED})" in s.description for s in classic.steps):
+            machine.ready_in_min = max(machine.ready_in_min, machine.preparation_min + minutes_in_steps(machine))
         await client.update_recipe(recipe_id, build_payload(machine, status=data["status"], existing=data))
     await extras.set_versions(recipe_id, machine, classic)
     return {**await get_recipe(hass, client, recipe_id), "warnings": machine.warnings}
