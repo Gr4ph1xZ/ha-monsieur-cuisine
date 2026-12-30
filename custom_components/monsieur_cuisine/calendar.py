@@ -13,10 +13,12 @@ höchstens eine Monatsspanne erlaubt.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import Any
 
-from homeassistant.components.calendar import CalendarEntity, CalendarEvent
+from homeassistant.components.calendar import CalendarEntity, CalendarEntityFeature, CalendarEvent
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -26,7 +28,9 @@ from .const import DATA_ACCOUNT, DOMAIN
 from .coordinator import McAccountCoordinator
 from .entity import main_device_id
 from .mcbridge.account import PlannerEvent, planner_events
+from .manage import list_recipes
 from .mcbridge.client import McApiError, McClient
+from .meals import find_recipe, plan_recipe
 
 # Höchste von der API erlaubte Abrufspanne.
 MAX_SPAN = timedelta(days=30)
@@ -54,6 +58,7 @@ class McWeeklyPlanner(CoordinatorEntity[McAccountCoordinator], CalendarEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "weekly_planner"
     _attr_icon = "mdi:calendar-week"
+    _attr_supported_features = CalendarEntityFeature.CREATE_EVENT | CalendarEntityFeature.DELETE_EVENT
 
     def __init__(self, coordinator: McAccountCoordinator, client: McClient, entry_id: str,
                  device_id: str | None = None) -> None:
@@ -73,6 +78,27 @@ class McWeeklyPlanner(CoordinatorEntity[McAccountCoordinator], CalendarEntity):
             key=lambda e: e.day,
         )
         return _als_event(kommende[0]) if kommende else None
+
+    async def async_create_event(self, **kwargs: Any) -> None:
+        """Eintrag aus der Kalender-Ansicht: Der Titel muss zu einem eigenen Rezept passen."""
+        if kwargs.get("rrule"):
+            raise HomeAssistantError("Der Wochenplaner kennt keine Wiederholungen.")
+        title, start = str(kwargs.get("summary") or ""), kwargs["dtstart"]
+        try:
+            hit = find_recipe(title, (await list_recipes(self._client))["recipes"])
+            if not hit:
+                raise HomeAssistantError(f"Kein eigenes Rezept passt eindeutig zu „{title}“. Andere Mahlzeiten bitte in einen normalen Kalender eintragen.")
+            day = dt_util.as_local(start).date() if isinstance(start, datetime) else start
+            await plan_recipe({"client": self._client, DATA_ACCOUNT: self.coordinator}, hit["id"], day)
+        except McApiError as err:
+            raise HomeAssistantError(f"Monsieur Cuisine: {err}") from err
+
+    async def async_delete_event(self, uid: str, recurrence_id: str | None = None, recurrence_range: str | None = None) -> None:
+        try:
+            await self._client.remove_from_planner([int(uid.removeprefix("wp:"))])
+        except McApiError as err:
+            raise HomeAssistantError(f"Monsieur Cuisine: {err}") from err
+        await self.coordinator.async_refresh()
 
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime

@@ -17,7 +17,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     live = daten[DATA_LIVE]
 
     entities: list[BinarySensorEntity] = [
-        McCloudConnection(coordinator, dev_id) for dev_id in coordinator.data["devices"]
+        McCloudConnection(coordinator, dev_id, live if LIVE_MODEL in (dev.get("modelName") or "") else None)
+        for dev_id, dev in coordinator.data["devices"].items()
     ]
     for dev_id, dev in coordinator.data["devices"].items():
         if LIVE_MODEL in (dev.get("modelName") or ""):
@@ -36,13 +37,20 @@ class McCloudConnection(McDeviceEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, coordinator, device_id: str) -> None:
+    def __init__(self, coordinator, device_id: str, live=None) -> None:
         super().__init__(coordinator, device_id)
+        self._live = live
         self._attr_unique_id = f"{device_id}_cloud_connection"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self._live:
+            # Der Live-Kanal merkt sofort, was der Abruf erst nach Minuten sieht
+            self.async_on_remove(self._live.async_add_listener(self.async_write_ha_state))
 
     @property
     def is_on(self) -> bool:
-        return self.device.get("iotConnectionStatus") == "CONNECT"
+        return self.device.get("iotConnectionStatus") == "CONNECT" or bool(self._live and self._live.online)
 
 
 class McLivePreheat(McLiveEntity, BinarySensorEntity):

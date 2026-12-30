@@ -20,30 +20,39 @@ from .const import (
     ATTR_RECIPE_ID,
     ATTR_SELECTED,
     ATTR_URL,
-    CONF_FRYER_START,
-    CONF_FRYER_TEMPERATURE,
-    CONF_FRYER_TIME,
+    CONF_MACHINE_METER,
+    CONF_MACHINE_PLUG,
+    CONF_MEALS,
     CONF_SHOPPING,
     CONF_STT,
     DATA_EXTRAS,
+    DATA_LIVE,
     DOMAIN,
-    SERVICE_AIR_FRYER,
+    PLANNER_WINDOW_DAYS,
+    SERVICE_APPLIANCE,
     SERVICE_CREATE_VERSIONS,
     SERVICE_DELETE_RECIPE,
+    SERVICE_GET_PLAN,
     SERVICE_GET_RECIPE,
     SERVICE_LIST_RECIPES,
+    SERVICE_PLAN_MEAL,
     SERVICE_REFRESH_PICTURES,
     SERVICE_SHOPPING,
     SERVICE_SUGGEST_CHANGE,
+    SERVICE_UNPLAN_MEAL,
     SERVICE_UPDATE_RECIPE,
+    SERVICE_WAKE,
 )
-from .airfryer import set_air_fryer
+from .appliances import appliances, set_appliance
 from .extras import Extras, basis
 from .mcbridge import build_payload, recipe_from_api
+from .mcbridge.appliances import suggest
 from .mcbridge.client import McApiError
 from .mcbridge.models import Recipe
 from .mcbridge.estimate import apply_estimate, apply_times, build_estimate, build_times, gaps, needs_estimate, steps_without_time, without_amount
 from .mcbridge.sources import minutes_in_steps
+from .power import restart, wait_for
+from .meals import get_plan, plan_meal, unplan_meal
 from .mcbridge.shopping import learn, plan, suggestions
 from .mcbridge.translator import make_title
 from .mcbridge.edit import (
@@ -101,7 +110,9 @@ def _extras(hass: HomeAssistant) -> Extras:
 async def get_recipe(hass: HomeAssistant, client: Any, recipe_id: int) -> dict[str, Any]:
     data = await _load(client, recipe_id)
     recipe = recipe_from_api(data)
-    return {**summary(data), "not_editable": not_editable(data), "recipe": to_edit(recipe), **_extras(hass).view(recipe_id, recipe)}
+    edit, view, devices = to_edit(recipe), _extras(hass).view(recipe_id, recipe), appliances(hass)
+    view["classic"] = [{**s, "appliance": a} for s, a in zip(view["classic"], suggest(view["classic"], devices), strict=True)]
+    return {**summary(data), "not_editable": not_editable(data), "recipe": edit, **view, "appliances": suggest(edit["steps"], devices)}
 
 
 async def update_recipe(client: Any, recipe_id: int, edit: dict[str, Any]) -> dict[str, Any]:
@@ -329,17 +340,53 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
         # Damit die Karte nur zeigt, was eingerichtet ist
         return {**await list_recipes(client), "features": {
             "ai": bool(ai_entities(hass, None)), "speech": _option(hass, CONF_STT), "shopping_list": bool(_option(hass, CONF_SHOPPING)),
-            "pictures": can_see(), "air_fryer": bool(_option(hass, CONF_FRYER_TEMPERATURE) and _option(hass, CONF_FRYER_TIME)),
-            "air_fryer_start": bool(_option(hass, CONF_FRYER_START))}}
+            "pictures": can_see(), "appliances": [d["name"] for d in appliances(hass)],
+            "meal_calendar": bool(_option(hass, CONF_MEALS)), "wake": bool(_option(hass, CONF_MACHINE_PLUG))}}
 
-    async def fryer(call: ServiceCall) -> ServiceResponse:
-        options = {key: _option(hass, key) for key in (CONF_FRYER_TEMPERATURE, CONF_FRYER_TIME, CONF_FRYER_START)}
-        return await set_air_fryer(hass, options, call.data["temperature"], call.data["minutes"], call.data["start"])
+    async def wake(call: ServiceCall) -> ServiceResponse:
+        """Die Maschine schaltet sich nach einigen Minuten ganz ab. Strom weg und wieder an weckt sie."""
+        live = account(hass)[DATA_LIVE]
+        devices = account(hass)["coordinator"]
 
-    hass.services.async_register(DOMAIN, SERVICE_AIR_FRYER, fryer, supports_response=SupportsResponse.OPTIONAL, schema=vol.Schema({
-        vol.Required("temperature"): vol.All(vol.Coerce(int), vol.Range(min=30, max=260)),
-        vol.Required("minutes"): vol.All(vol.Coerce(int), vol.Range(min=1, max=1440)),
+        def awake() -> bool:
+            return live.online or any(d.get("iotConnectionStatus") == "CONNECT" for d in (devices.data or {}).get("devices", {}).values())
+
+        await devices.async_refresh()
+        if awake():
+            return {"awake": True, "restarted": False}
+        if not (plug := _option(hass, CONF_MACHINE_PLUG)):
+            raise HomeAssistantError("Bitte zuerst in den Einstellungen der Integration die Steckdose der Küchenmaschine wählen.")
+        await restart(hass, plug, _option(hass, CONF_MACHINE_METER), "Die Küchenmaschine")
+
+        async def refresh(_: int) -> None:
+            await devices.async_refresh()
+
+        if not await wait_for(awake, refresh):
+            raise HomeAssistantError("Die Küchenmaschine meldet sich nicht. Steht der Schalter am Gerät auf Ein?")
+        return {"awake": True, "restarted": True}
+
+    hass.services.async_register(DOMAIN, SERVICE_WAKE, wake, supports_response=SupportsResponse.OPTIONAL, schema=vol.Schema({}))
+
+    async def appliance(call: ServiceCall) -> ServiceResponse:
+        d = call.data
+        return await set_appliance(hass, d["appliance"], d.get("temperature"), d.get("minutes"), d["start"])
+
+    hass.services.async_register(DOMAIN, SERVICE_APPLIANCE, appliance, supports_response=SupportsResponse.OPTIONAL, schema=vol.Schema({
+        vol.Required("appliance"): cv.string,
+        vol.Optional("temperature"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=20, max=300))),
+        vol.Optional("minutes"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=1, max=1440))),
         vol.Optional("start", default=False): cv.boolean}))
+
+    async def recipes() -> list[dict[str, Any]]:
+        return (await list_recipes(account(hass)["client"]))["recipes"]
+
+    calendar = lambda: _option(hass, CONF_MEALS)  # noqa: E731
+    register(SERVICE_GET_PLAN, {vol.Optional("days", default=7): vol.All(vol.Coerce(int), vol.Range(min=1, max=PLANNER_WINDOW_DAYS))},
+             lambda c, d: get_plan(hass, account(hass), calendar(), d["days"]), SupportsResponse.ONLY)
+    register(SERVICE_PLAN_MEAL, {vol.Required("date"): cv.date, vol.Optional(ATTR_RECIPE_ID): vol.Any(None, vol.Coerce(int)), vol.Optional("title", default=""): cv.string},
+             lambda c, d: plan_meal(hass, account(hass), calendar(), recipes, d["date"], d.get(ATTR_RECIPE_ID), d["title"]), SupportsResponse.OPTIONAL)
+    register(SERVICE_UNPLAN_MEAL, {vol.Required("meal_id"): cv.string},
+             lambda c, d: unplan_meal(hass, account(hass), calendar(), d["meal_id"]), SupportsResponse.OPTIONAL)
 
     async def update(client: Any, data: dict[str, Any]) -> dict[str, Any]:
         recipe_id = data[ATTR_RECIPE_ID]

@@ -67,11 +67,27 @@ CONF_AI_TASK = "ai_task"
 CONF_TWO_VERSIONS = "two_versions"
 # Video zum Rezept aufheben, damit man es später noch ansehen kann
 CONF_KEEP_VIDEO = "keep_video"
-# Heißluftfritteuse: vom Nutzer gewählte Entitäten
-CONF_FRYER_TEMPERATURE = "air_fryer_temperature"
-CONF_FRYER_TIME = "air_fryer_time"
-CONF_FRYER_START = "air_fryer_start"
-SERVICE_AIR_FRYER = "set_air_fryer"
+CONF_MEALS = "meal_calendar"  # für Mahlzeiten ohne Rezept
+SERVICE_GET_PLAN = "get_meal_plan"
+SERVICE_PLAN_MEAL = "plan_meal"
+SERVICE_UNPLAN_MEAL = "unplan_meal"
+
+# Küchengeräte: je Gerät ein Untereintrag mit den Entitäten, die es bedienen
+SUBENTRY_APPLIANCE = "appliance"
+CONF_KIND = "kind"
+CONF_NAME = "name"
+CONF_TEMPERATURE = "temperature_entity"
+CONF_TIME = "time_entity"
+CONF_START = "start_entity"
+CONF_WORDS = "words"
+CONF_PLUG = "plug_entity"          # zum Neustarten, wenn das Gerät nicht erreichbar ist
+CONF_METER = "power_entity"        # verhindert den Neustart, während es arbeitet
+CONF_MACHINE_PLUG = "machine_plug"
+CONF_MACHINE_METER = "machine_power"
+SERVICE_WAKE = "wake_machine"
+APPLIANCE_NAMES = {"air_fryer": ("Heißluftfritteuse", "Air fryer"), "kettle": ("Wasserkocher", "Kettle"),
+                   "oven": ("Backofen", "Oven"), "other": ("Küchengerät", "Appliance")}
+SERVICE_APPLIANCE = "set_appliance"
 MAX_VIDEO_BYTES = 200_000_000
 ATTR_SELECTED = "selected"
 SERVICE_CREATE_VERSIONS = "create_versions"

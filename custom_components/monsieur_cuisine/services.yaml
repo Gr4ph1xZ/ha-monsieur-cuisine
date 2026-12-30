@@ -146,17 +146,20 @@ refresh_pictures:
         text:
           type: url
 
-set_air_fryer:
+set_appliance:
   fields:
-    temperature:
+    appliance:
       required: true
+      example: Wasserkocher
+      selector:
+        text:
+    temperature:
       selector:
         number:
-          min: 30
-          max: 260
+          min: 20
+          max: 300
           unit_of_measurement: "°C"
     minutes:
-      required: true
       selector:
         number:
           min: 1
@@ -166,3 +169,37 @@ set_air_fryer:
       default: false
       selector:
         boolean:
+
+get_meal_plan:
+  fields:
+    days:
+      default: 7
+      selector:
+        number:
+          min: 1
+          max: 30
+
+plan_meal:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    recipe_id:
+      selector:
+        number:
+          min: 1
+          max: 999999999
+          mode: box
+    title:
+      selector:
+        text:
+
+unplan_meal:
+  fields:
+    meal_id:
+      required: true
+      selector:
+        text:
+
+wake_machine:

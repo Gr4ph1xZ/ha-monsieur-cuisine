@@ -69,6 +69,7 @@ from .const import (
 from .cookidoo_fetch import cookidoo_headers_for_url
 from .cookidoo_http import ensure_cookidoo_view
 from .extras import Extras, ensure_extras
+from .appliances import move_air_fryer
 from .manage import ask_version, create_classic, estimate_amounts, estimate_times, preselected, put_on_list, register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
@@ -195,6 +196,7 @@ def _notify_cookidoo_webhook_url(hass: HomeAssistant, entry: ConfigEntry, token:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    move_air_fryer(hass, entry)
     session = async_get_clientsession(hass)
 
     ensure_cookidoo_view(hass)

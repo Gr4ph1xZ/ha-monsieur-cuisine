@@ -139,6 +139,11 @@ class McLiveCoordinator(DataUpdateCoordinator[DeviceLiveStatus | None]):
             return True
         return utcnow() - self.last_event > LIVE_STALE_AFTER
 
+    @property
+    def online(self) -> bool:
+        """Gerade verbunden? Schneller als der regelmäßige Abruf des Geräts."""
+        return self.connected and not self.stale
+
     async def _laufen(self) -> None:
         wartezeit = LIVE_RETRY_START
         erster = True
