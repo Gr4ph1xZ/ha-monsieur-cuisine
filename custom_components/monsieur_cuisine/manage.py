@@ -376,7 +376,7 @@ async def delete_recipe(hass: HomeAssistant, client: Any, recipe_id: int) -> dic
 
 
 def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any, ask_ai: Any,
-                             video_pictures: Any, can_see: Any, keep_video: Any) -> None:
+                             video_pictures: Any, can_see: Any, keep_video: Any, can_look: Any) -> None:
     def register(name: str, schema: dict, action: Any, response: SupportsResponse, writes: bool = False) -> None:
         async def handler(call: ServiceCall) -> ServiceResponse:
             data = account(hass)
@@ -406,7 +406,7 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
             _LOGGER.warning("MC: Vorrat nicht lesbar: %s", err)
         return {**own, "indexing": missing, "expiring": stock, "features": {
             "ai": bool(ai_entities(hass, None)), "speech": _option(hass, CONF_STT), "shopping_list": bool(_option(hass, CONF_SHOPPING)),
-            "pictures": can_see(), "appliances": [d["name"] for d in appliances(hass)],
+            "pictures": can_see(), "photos": can_look(), "appliances": [d["name"] for d in appliances(hass)],
             "meal_calendar": bool(_option(hass, CONF_MEALS)), "wake": bool(_option(hass, CONF_MACHINE_PLUG)), "pantry": bool(_option(hass, CONF_PANTRY))}}
 
     indexing: list[Any] = []

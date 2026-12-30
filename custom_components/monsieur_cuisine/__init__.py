@@ -35,6 +35,7 @@ from .const import (
     ATTR_ADD_SETTINGS,
     ATTR_AI_TASK,
     ATTR_DRY_RUN,
+    ATTR_PHOTOS,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
     ATTR_BACKGROUND,
@@ -42,7 +43,9 @@ from .const import (
     ATTR_JOB_ID,
     ATTR_REQUEST,
     DATA_JOBS,
+    DATA_PHOTOS,
     DATA_STOCK,
+    MAX_PHOTOS,
     SERVICE_REMOVE_JOB,
     SERVICE_RETRY,
     ATTR_RETURN_ERRORS,
@@ -79,6 +82,7 @@ from .cookidoo_http import ensure_cookidoo_view
 from .extras import Extras, ensure_extras
 from .appliances import move_air_fryer
 from .jobs import Jobs, ensure_jobs, set_stage
+from .photos import ensure_photos
 from .presence import Presence
 from .stock import ensure_stock, register_stock_service
 from .manage import apply_wish, ask_version, create_classic, estimate_amounts, estimate_times, preselected, put_on_list, register_manage_services
@@ -98,6 +102,7 @@ from .mcbridge.ai_extract import (
     parse_idea,
 )
 from .mcbridge.edit import add_missing_scales, has_machine_steps, mark_estimates, name_amounts, scales_only, weigh_without_ai
+from .mcbridge.photo import READ_RECIPE, cut, parse_recipe_photo
 from .mcbridge.article import find_linked_recipe, recipe_links, same_dish
 from .mcbridge.client import JwtAuth, McApiError, McClient
 from .mcbridge.models import Recipe
@@ -119,6 +124,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     ensure_views(hass)
     await ensure_extras(hass)
     await ensure_jobs(hass)
+    ensure_photos(hass)
     await ensure_stock(hass)
     await async_ensure_card(hass)
     return True
@@ -129,6 +135,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Exclusive(ATTR_RECIPE, "quelle"): dict,
         vol.Exclusive(ATTR_TEXT, "quelle"): vol.All(cv.string, vol.Length(min=20, max=MAX_TEXT_INPUT)),
         vol.Exclusive(ATTR_REQUEST, "quelle"): vol.All(cv.string, vol.Length(min=3, max=MAX_TEXT_INPUT)),
+        vol.Exclusive(ATTR_PHOTOS, "quelle"): vol.All(cv.ensure_list, [cv.matches_regex(r"^[0-9a-f]{32}$")], vol.Length(min=1, max=MAX_PHOTOS)),
         vol.Optional(ATTR_INSTRUCTION): vol.All(cv.string, vol.Length(min=1, max=1000)),
         vol.Optional(ATTR_SHOPPING, default=False): cv.boolean,
         vol.Optional(ATTR_RECIPE_ID): vol.Coerce(int),
@@ -539,7 +546,7 @@ async def _look(hass: HomeAssistant, pictures: list[bytes], ai_entities: list[st
     """Bilder einer KI zeigen. ``read`` prüft die Antwort und wirft ValueError, wenn sie unbrauchbar ist."""
     entities = _seeing(hass, ai_entities)
     if not entities:
-        raise HomeAssistantError("Für Text im Videobild bitte in den Einstellungen der Integration eine KI mit Bilderkennung wählen")
+        raise HomeAssistantError("Dafür bitte in den Einstellungen der Integration eine KI mit Bilderkennung wählen.")
     store = hass.data[DOMAIN].setdefault(DATA_FRAMES, {})
     names: list[str] = []
 
@@ -562,8 +569,8 @@ async def _look(hass: HomeAssistant, pictures: list[bytes], ai_entities: list[st
             except ValueError as err:
                 error = str(err)
             except (HomeAssistantError, TimeoutError) as err:
-                error = "Die KI konnte die Videobilder nicht lesen"
-                _LOGGER.warning("MC: Videobilder per %s nicht lesbar: %s", entity_id, err)
+                error = "Die KI konnte die Bilder nicht lesen"
+                _LOGGER.warning("MC: Bilder per %s nicht lesbar: %s", entity_id, err)
         raise HomeAssistantError(error)
     finally:
         for name in names:
@@ -647,6 +654,22 @@ async def _video_pictures(hass: HomeAssistant, url: str, recipe: Recipe, ai_enti
         except HomeAssistantError as err:
             _LOGGER.debug("MC: Ausschnitt nicht gewählt: %s", err)
     return parts[best - 1] if parts else None, pictures
+
+
+async def _recipe_from_photos(hass: HomeAssistant, pictures: list[bytes], ai_entities: list[str]) -> Recipe:
+    """Abfotografiertes Rezept: abschreiben, dann wie kopierten Text lesen."""
+    text, dish = await _look(hass, pictures, ai_entities, "Rezeptfoto lesen", READ_RECIPE,
+                             lambda answer: parse_recipe_photo(answer, len(pictures)))
+    recipe = await _recipe_from_text(hass, text, "", ai_entities)
+    if "[unleserlich]" in text:
+        recipe.warnings.append("Auf dem Foto war nicht alles lesbar. Bitte mit dem Original vergleichen.")
+    if dish:
+        try:
+            picture = await hass.async_add_executor_job(cut, pictures[dish[0]], dish[1])
+            recipe.image_url = f"data:image/jpeg;base64,{base64.b64encode(picture).decode()}"
+        except (OSError, ValueError) as err:
+            _LOGGER.debug("MC: Kein Bild aus dem Rezeptfoto: %s", err)
+    return recipe
 
 
 async def _recipe_from_wish(hass: HomeAssistant, text: str, ai_entities: list[str]) -> Recipe:
@@ -835,6 +858,9 @@ def _register_services(hass: HomeAssistant) -> None:
                 recipe.video_url = url
             else:
                 recipe = await _recipe_from_url(hass, session, url, headers, entities)
+        elif names := call.data.get(ATTR_PHOTOS):
+            set_stage("photo")
+            recipe = await _recipe_from_photos(hass, await hass.data[DOMAIN][DATA_PHOTOS].load(names), _ai_entities(hass, call.data.get(ATTR_AI_TASK)))
         elif text := call.data.get(ATTR_REQUEST):
             set_stage("creating")
             recipe = await _recipe_from_wish(hass, text, _ai_entities(hass, call.data.get(ATTR_AI_TASK)))
@@ -843,7 +869,7 @@ def _register_services(hass: HomeAssistant) -> None:
         elif data := call.data.get(ATTR_RECIPE):
             recipe = from_schema_org(data)
         else:
-            raise HomeAssistantError("Bitte 'url', 'text', 'request' oder 'recipe' angeben")
+            raise HomeAssistantError("Bitte 'url', 'text', 'request', 'photos' oder 'recipe' angeben")
 
         if wish := call.data.get(ATTR_INSTRUCTION) or (find_wish(before, after, recipe.title) if url else ""):
             set_stage("wish", recipe.title)
@@ -924,6 +950,8 @@ def _register_services(hass: HomeAssistant) -> None:
             raise HomeAssistantError(f"Monsieur Cuisine: {err}") from err
 
         response.update(recipe_id=result.get("id"), status=result.get("status"))
+        if names := call.data.get(ATTR_PHOTOS):  # erst jetzt: bis hierher könnte man es noch einmal versuchen
+            await hass.data[DOMAIN][DATA_PHOTOS].remove(names)
         extras: Extras = hass.data[DOMAIN][DATA_EXTRAS]
         try:
             # Wird ein Rezept überschrieben, passt die alte klassische Version nicht mehr
@@ -978,6 +1006,10 @@ def _register_services(hass: HomeAssistant) -> None:
     async def ask_shelf_life(task: str, instructions: str) -> Any:
         return await _ask_ai(hass, _ai_entities(hass, None)[0], task, instructions)
 
-    register_stock_service(hass, ask_shelf_life, lambda: bool(_ai_entities(hass, None)))
+    async def look(pictures: list[bytes], task: str, instructions: str, read: Any) -> Any:
+        return await _look(hass, pictures, _ai_entities(hass, None), task, instructions, read)
+
+    register_stock_service(hass, ask_shelf_life, lambda: bool(_ai_entities(hass, None)), look, lambda: bool(_seeing(hass, _ai_entities(hass, None))))
     register_manage_services(hass, _account, _ai_entities, _ask_ai, refresh_pictures, can_see,
-                             lambda recipe_id, url: _keep_video(hass, recipe_id, url))
+                             lambda recipe_id, url: _keep_video(hass, recipe_id, url),
+                             lambda: bool(_seeing(hass, _ai_entities(hass, None))))

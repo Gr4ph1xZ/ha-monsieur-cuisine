@@ -17,6 +17,10 @@ send_recipe:
       selector:
         text:
           multiline: true
+    photos:
+      selector:
+        text:
+          multiple: true
     instruction:
       example: ohne Paprika
       selector:
@@ -231,6 +235,39 @@ add_to_pantry:
       default: false
       selector:
         boolean:
+
+read_pantry_photo:
+  fields:
+    photos:
+      selector:
+        text:
+          multiple: true
+    camera:
+      selector:
+        entity:
+          filter:
+            - domain: camera
+            - domain: image
+
+get_shelf_life:
+
+set_shelf_life:
+  fields:
+    name:
+      example: "Tomaten"
+      selector:
+        text:
+    special:
+      selector:
+        select:
+          options: [frozen, opened, cooked, soon]
+    days:
+      selector:
+        number:
+          min: 0
+          max: 3650
+          mode: box
+          unit_of_measurement: d
 
 plan_meal:
   fields:

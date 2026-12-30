@@ -34,6 +34,8 @@ _VIDEO = {"instagram": "Instagram-Video", "tiktok": "TikTok-Video", "youtube": "
 
 def label(data: dict[str, Any]) -> str:
     """Vorläufiger Name, bis das Rezept gelesen ist."""
+    if data.get("photos"):
+        return "Rezept vom Foto"
     text = str(data.get("url") or data.get("request") or data.get("text") or (data.get("recipe") or {}).get("name") or "Rezept")
     if not (m := re.search(r"https?://\S+", text)):
         text = " ".join(text.split())

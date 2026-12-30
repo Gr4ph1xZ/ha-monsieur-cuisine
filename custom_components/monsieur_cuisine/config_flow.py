@@ -50,6 +50,7 @@ from .const import (
     CONF_MEALS,
     CONF_METER,
     CONF_MODE,
+    CONF_FRIDGE_CAMERA,
     CONF_PANTRY,
     CONF_NAME,
     CONF_PLUG,
@@ -328,6 +329,7 @@ class McOptionsFlow(OptionsFlow):
                       CONF_SHOPPING: user_input.get(CONF_SHOPPING) or "",
                       CONF_MEALS: user_input.get(CONF_MEALS) or "",
                       CONF_PANTRY: user_input.get(CONF_PANTRY) or "",
+                      CONF_FRIDGE_CAMERA: user_input.get(CONF_FRIDGE_CAMERA) or "",
                       CONF_MACHINE_PLUG: user_input.get(CONF_MACHINE_PLUG) or "",
                       CONF_MACHINE_METER: user_input.get(CONF_MACHINE_METER) or ""}
             )
@@ -372,6 +374,10 @@ class McOptionsFlow(OptionsFlow):
                     CONF_PANTRY,
                     description={"suggested_value": options.get(CONF_PANTRY) or None},
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="todo")),
+                vol.Optional(
+                    CONF_FRIDGE_CAMERA,
+                    description={"suggested_value": options.get(CONF_FRIDGE_CAMERA) or None},
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain=["camera", "image"])),
                 vol.Optional(
                     CONF_MACHINE_PLUG,
                     description={"suggested_value": options.get(CONF_MACHINE_PLUG) or None},

@@ -89,6 +89,15 @@ CONF_MODE = "mode_entity"          # Wasserkocher: eigener Modus zum Aufkochen
 CONF_PANTRY = "pantry_list"        # Vorrat (todo.*), Fälligkeit = Ablaufdatum
 SERVICE_SUGGEST_RECIPES = "suggest_recipes"
 SERVICE_ADD_TO_PANTRY = "add_to_pantry"
+SERVICE_READ_PHOTO = "read_pantry_photo"
+SERVICE_GET_SHELF = "get_shelf_life"
+SERVICE_SET_SHELF = "set_shelf_life"
+CONF_FRIDGE_CAMERA = "fridge_camera"  # Bild aus dem Kühlschrank (camera.* oder image.*)
+ATTR_PHOTOS = "photos"
+DATA_PHOTOS = "photos"
+PHOTO_PATH = f"/api/{DOMAIN}/photo"
+MAX_PHOTO_BYTES = 15_000_000
+MAX_PHOTOS = 6
 DATA_STOCK = "stock"
 ATTR_CATALOG = "catalog"
 DATA_CATALOG = "catalog_cache"
