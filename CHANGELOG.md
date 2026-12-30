@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.17.2] – 2026-12-30
+### Fixed
+- Only amounts and times that really are estimates are marked, including baking times in the machine version. Ingredients with their own weighing step are not listed a second time.
+- Slow AI models get up to 15 minutes per answer.
+
 ## [0.17.1] – 2026-12-30
 ### Changed
 - Machine version reads like a proper recipe: sensible order, fewer steps, less washing up in between, and amounts only where an ingredient goes in.
