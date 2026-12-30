@@ -4,6 +4,18 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.19.0] – 2026-12-30
+### Added
+- **Meal plan**: plan a recipe for a day with two taps. It goes into the weekly planner of your account, so the machine shows it too. The card shows what is planned today and in the next days. Meals without a recipe go into a calendar of your choice. Actions: `get_meal_plan`, `plan_meal`, `unplan_meal`.
+- The weekly planner calendar can be edited in Home Assistant: an event with the name of one of your recipes plans that recipe.
+- **Kitchen appliances**: add air fryer, kettle, oven or any other appliance to the integration by choosing the entities that control it. A matching recipe step then gets a button to set it, and a second one to start it. The kettle recognises boiling, hot and lukewarm water.
+- **Restart by plug**: if an appliance cannot be reached, its plug is switched off and on again before it is set. Power is never cut while the power meter shows that it is working. "Wake the machine" does the same for the Monsieur Cuisine, which turns itself off after a few minutes. Action: `wake_machine`.
+- The connection sensor follows the live channel and no longer lags up to 15 minutes behind.
+- Card option `show`: `today` or `plan` for a small card with only the meal plan.
+### Changed
+- The action `set_air_fryer` is now `set_appliance`. The air fryer from 0.18 is moved automatically.
+- Requires Home Assistant 2025.3 or newer.
+
 ## [0.18.1] – 2026-12-30
 ### Fixed
 - Estimated salt and pepper are limited by the size of the dish.

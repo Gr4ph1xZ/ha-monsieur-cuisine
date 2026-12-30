@@ -49,7 +49,7 @@
 | Diagnostic *Cloud connection* (device currently connected to the cloud) | ✅ |
 | Sign-in (Lidl login directly in Home Assistant) | ✅ setup dialog |
 | **Live cooking status** (cooking state, mode, target temperature, speed, remaining time, recipe & step, preheating, scale) | ✅ via the cloud (gRPC push), decoded – for the MC Smart |
-| **Shopping list** as a to-do list, **weekly planner** as a calendar | ✅ read-only (ticking/adding still to come) |
+| **Shopping list** as a to-do list, **weekly planner** as a calendar | ✅ planner can be edited, shopping list read-only |
 | Save recipe as “private” (shows up on the device), including the picture | ✅ stays a draft if the page has no picture |
 
 ## Entities
@@ -59,7 +59,7 @@ Set up on the device *Monsieur Cuisine*:
 - **Sensors** (live while cooking): cooking state, mode, target temperature, speed, remaining time, recipe, step. Live values are available on the MC Smart; while the device is off they read *unavailable*.
 - **Binary sensors**: preheating, scale active, cloud connection (diagnostic).
 - **Sensor** *Own recipes*: number of your own recipes.
-- **To-do list** *Shopping list* and **calendar** *Weekly planner* from your account (read-only for now).
+- **To-do list** *Shopping list* and **calendar** *Weekly planner* from your account (the calendar can be edited).
 
 > The MC Smart sends a **command echo** over the cloud (setpoints, not measurements), so there is **no actual temperature, lid or error-code** value — confirmed by live testing. Those are only available locally at the device.
 
@@ -124,9 +124,15 @@ The same functions are available as actions: `list_recipes`, `get_recipe`, `upda
 
 If the source leaves out amounts, cooking times or oven temperatures, the AI fills them in, even if only a single one is missing. Every version it writes is checked: each ingredient must be used in a step and each cooking step needs a time. If something is missing, the AI has to correct it once. Estimates are marked "geschätzt" everywhere, so you can tell them from amounts in the source.
 
-### Air fryer
+### Meal plan
 
-Choose the entities for temperature, time and (optionally) start of your air fryer in the integration options. Steps that use an air fryer then get a button that sets it. It only starts after a second tap, so fill and insert the basket first. The Monsieur Cuisine itself cannot be started remotely: its cloud only reports the status.
+“Plan” in a recipe puts it on a day. Recipes go into the weekly planner of your Monsieur Cuisine account, so they also show up on the machine. For meals without a recipe, choose a calendar in the integration options. The card shows what is planned today, with a button to start cooking. `show: today` or `show: plan` in the card configuration shows only the plan, for example on a start page.
+
+### Kitchen appliances
+
+*Settings → Devices & services → Monsieur Cuisine → Add kitchen appliance.* Choose the kind (air fryer, kettle, oven or other) and the entities for temperature, time and start. Steps that use the appliance then get a button that sets it. It only starts after a second tap. “Other” recognises steps by words you enter, so future appliances work without an update. If an appliance hangs on a switchable plug, choose it as well: when the appliance cannot be reached, power is cut for ten seconds and the values are set once it is back. With a power meter, power is never cut while it is working.
+
+The Monsieur Cuisine itself cannot start cooking remotely. It can be woken, though: choose its plug in the integration options and the card shows “Wake the machine” while it is asleep.
 
 ### Cooking guide
 
