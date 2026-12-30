@@ -69,7 +69,7 @@ from .const import (
 from .cookidoo_fetch import cookidoo_headers_for_url
 from .cookidoo_http import ensure_cookidoo_view
 from .extras import Extras, ensure_extras
-from .manage import ask_version, create_classic, estimate_amounts, preselected, put_on_list, register_manage_services
+from .manage import ask_version, create_classic, estimate_amounts, estimate_times, preselected, put_on_list, register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
 from .http import ensure_views
@@ -656,6 +656,8 @@ async def _two_versions(hass: HomeAssistant, call: ServiceCall, recipe: Recipe) 
         return await _ask_ai(hass, entity_id, task, instructions)
 
     await estimate_amounts(recipe, entities, ask)
+    if not has_machine_steps(recipe):
+        await estimate_times(recipe, entities, ask)
     if has_machine_steps(recipe):
         add_missing_scales(recipe)
         name_amounts(recipe)

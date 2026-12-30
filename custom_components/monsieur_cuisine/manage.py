@@ -36,7 +36,7 @@ from .extras import Extras, basis
 from .mcbridge import build_payload, recipe_from_api
 from .mcbridge.client import McApiError
 from .mcbridge.models import Recipe
-from .mcbridge.estimate import apply_estimate, build_estimate, needs_estimate
+from .mcbridge.estimate import apply_estimate, apply_times, build_estimate, build_times, needs_estimate, steps_without_time
 from .mcbridge.shopping import learn, plan, suggestions
 from .mcbridge.translator import make_title
 from .mcbridge.edit import (
@@ -147,6 +147,18 @@ async def estimate_amounts(recipe: Recipe, entities: list[str], ask: Any) -> boo
     return False
 
 
+async def estimate_times(recipe: Recipe, entities: list[str], ask: Any) -> None:
+    """Bei geschätzten Rezepten auch fehlende Zeiten und Temperaturen ergänzen."""
+    if not steps_without_time(recipe):
+        return
+    for entity_id in entities:
+        try:
+            apply_times(await ask(entity_id, "Zeiten schätzen", build_times(recipe)), recipe)
+            return
+        except (ValueError, HomeAssistantError, TimeoutError) as err:
+            _LOGGER.warning("MC: Keine Zeiten von %s: %s", entity_id, err or "Zeitüberschreitung")
+
+
 async def create_classic(machine: Recipe, entities: list[str], ask: Any) -> Recipe:
     return await ask_version(machine, entities, ask, classic=True)
 
@@ -174,6 +186,7 @@ async def create_versions(hass: HomeAssistant, client: Any, recipe_id: int, enti
         classic = recipe
         if fresh:  # die Maschinenversion neu schreiben
             classic = from_edit({"steps": [{**s, "setting": None} for s in entry["classic"]]}, recipe)
+        await estimate_times(classic, entities, ask)
         machine = await ask_version(classic, entities, ask)
         await client.update_recipe(recipe_id, build_payload(machine, status=data["status"], existing=data))
     await extras.set_versions(recipe_id, machine, classic)
