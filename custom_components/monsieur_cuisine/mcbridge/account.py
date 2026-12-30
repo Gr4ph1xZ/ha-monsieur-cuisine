@@ -13,6 +13,7 @@ Formate (am echten Konto bestätigt, Details in ``claude/api.md``):
 """
 from __future__ import annotations
 
+import html
 from dataclasses import dataclass
 from datetime import date
 
@@ -104,4 +105,18 @@ def planner_events(weekly_planner: list[dict] | None) -> list[PlannerEvent]:
     for eintrag in weekly_planner or []:
         if (ev := planner_event(eintrag)) is not None:
             out.append(ev)
+    return out
+
+
+def planner_meals(weekly_planner: list[dict] | None) -> list[dict]:
+    """Planer-Einträge für die Karte: mit Rezept-ID, Bild und Dauer."""
+    out = []
+    for eintrag in weekly_planner or []:
+        if (tag := plan_date(eintrag.get("plannedTime"))) is None:
+            continue
+        rezept = eintrag.get("recipe") or {}
+        bild = rezept.get("thumbnail") or {}
+        out.append({"id": f"wp:{eintrag.get('id')}", "date": tag.isoformat(), "title": html.unescape(rezept.get("name") or "Rezept"),
+                    "recipe_id": rezept.get("id"), "minutes": rezept.get("duration") or 0,
+                    "image": bild.get("landscape") or bild.get("portrait") or ""})
     return out

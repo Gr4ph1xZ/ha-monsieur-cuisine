@@ -248,3 +248,10 @@ class McClient:
 
     async def get_weekly_planner(self, start_ts: int, end_ts: int) -> Any:
         return await self._request("GET", f"api/v1/users/weeklyPlanner/detail/{start_ts}/{end_ts}")
+
+    async def add_to_planner(self, recipe_id: int, day: str) -> None:
+        """``day``: "YYYY-MM-DD". Der Planer kennt nur Tage."""
+        await self._request("POST", "api/v1/users/weeklyPlanner", json={"recipeId": recipe_id, "plannedTime": f"{day} 00:00:00"})
+
+    async def remove_from_planner(self, ids: list[int]) -> None:
+        await self._request("PATCH", "api/v1/users/weeklyPlanner", json=[{"id": i, "status": False} for i in ids])
