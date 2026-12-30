@@ -150,6 +150,10 @@
         "add_to_shopping_list": {
           "name": "Add to shopping list",
           "description": "Puts the ingredients on the shopping list selected in the settings."
+        },
+        "instruction": {
+          "name": "Change",
+          "description": "Changes the recipe before it is saved, for example “without peppers” or “tofu instead of minced meat”. Next to a link in “Link, text or wish” this also works without this field."
         }
       }
     },

@@ -150,6 +150,10 @@
         "add_to_shopping_list": {
           "name": "Auf die Einkaufsliste",
           "description": "Setzt die Zutaten auf die in den Einstellungen gewählte Einkaufsliste."
+        },
+        "instruction": {
+          "name": "Änderungswunsch",
+          "description": "Ändert das Rezept vor dem Speichern, zum Beispiel „ohne Paprika“ oder „Tofu statt Hackfleisch“. Neben einem Link in „Link, Text oder Wunsch“ geht das auch ohne dieses Feld."
         }
       }
     },
