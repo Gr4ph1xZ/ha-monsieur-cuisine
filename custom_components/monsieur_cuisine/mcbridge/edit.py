@@ -60,6 +60,7 @@ Regeln:
 - Reihenfolge: Kaltes und Trockenes zuerst zerkleinern und umfüllen, dann Teig, dann Heißes. So muss der Mixbehälter kaum zwischendurch gespült werden. Ofen rechtzeitig vorheizen, Wartezeiten nutzen.
 - Umfüllen, Ausspülen und Messbecher einsetzen gehören in den "text" des passenden Schritts, nie in einen eigenen Schritt.
 - Jede Zutat, die in Gramm angegeben ist (ab 5 g), bekommt einen eigenen Schritt mit "setting": {"weight": Gramm}, auf 5 g gerundet, direkt bevor sie gebraucht wird. Gewogen wird direkt im Mixbehälter: Einwiegen ist zugleich Zugeben, also kein weiterer Schritt "zugeben". Das gilt auch für Flüssigkeiten und für Zutaten, die danach in eine Pfanne, Schüssel oder auf ein Blech kommen.
+- Nutze Waage und Motor, wo immer es sinnvoll ist: Zwiebeln, Kräuter, Knoblauch, Gemüse für Füllung, Salsa oder Belag, Nüsse und Käse zerkleinert die Maschine, Teige knetet sie, Soßen kocht sie.
 - Stücke, die ganz bleiben sollen (Spalten, Scheiben, große Würfel, Ofenkartoffeln, Belag), schneidet, wendet und vermengt man von Hand. Die Maschine nur dort einsetzen, wo es das Gericht nicht schlechter macht.
 - Nach dem Kochen oder Anbraten ist der Inhalt heiß und spritzt: danach höchstens Stufe 3. Nur Pürieren darf schneller sein, mit eingesetztem Messbecher. Käse und anderes vorher reiben und umfüllen; Reibekäse ist schon gerieben.
 - Jeder Schritt nennt seine Zutaten beim Namen und mit Menge ("2 Knoblauchzehen und 1 EL Olivenöl zugeben"). Nie nur "alles einwiegen", "die Zutaten zugeben" oder "die Gewürze" schreiben. Jeder Wiegeschritt gilt für genau eine Zutat. Die Menge steht nur dort, wo die Zutat hineinkommt; danach heißt es "Teig", "Kuchen" oder "Tofu", ohne die Mengen zu wiederholen.
@@ -73,6 +74,7 @@ Regeln:
 - Zutaten, Mengen und Portionen nicht ändern. Alle Zeiten und Temperaturen aus dem Rezept müssen in "text" oder "setting" vorkommen.
 - Grenzen: reverse nur bis Stufe 3. Rühraufsatz höchstens Stufe 4. Kneten höchstens 240 Sekunden. Über 60 °C höchstens Stufe 3. Höchstens 3 Liter Inhalt, beim Anbraten höchstens 500 g.
 - Richtwerte: Zwiebeln zerkleinern 5 s Stufe 5; Karotten 8 s Stufe 5; Käse reiben 15 s Stufe 8; anbraten 180 s 120 °C Stufe 1; Suppe und Soße kochen 100 °C Stufe 1 reverse; heiß pürieren in Stufen 30 s Stufe 8 ohne Erhitzen, Messbecher einsetzen; Butter und Zucker cremig 60 s Stufe 4; Rührteig 30 s Stufe 4; Hefeteig 120 s Stufe 3; Creme verrühren 20 s Stufe 3; Sahne oder Eischnee mit Rühraufsatz Stufe 4 mit Sicht; Stückiges unterheben 15 s Stufe 2 reverse.
+- Anderes Zubehör gibt es nicht: keine Reibscheibe, keine Schneidscheibe, keinen Schneebesen. Gerieben und zerkleinert wird mit dem Messer, das immer eingesetzt bleibt. Dünne Scheiben schneidet man von Hand.
 - Der Rühraufsatz ist nur für Sahne, Eischnee und Cremes. Nie damit zerkleinern, hacken, kneten oder anbraten. Wird er gebraucht, nenne das Einsetzen und Entfernen im "text", sonst erwähne ihn nicht.
 - Zutaten, die gleich behandelt werden (z. B. Zwiebel, Knoblauch und Karotte zerkleinern), zusammen verarbeiten. Zeiten nennen statt "regelmäßig umrühren": Rühren übernimmt die Maschine beim Kochen.
 - Gewürze und Kleinmengen, die zusammen hineinkommen, in einem Schritt. Kein Schritt nur zum Servieren, keine Angaben zu Vorbereitungs- oder Gesamtzeit.
@@ -322,10 +324,10 @@ def mark_estimates(r: Recipe) -> None:
     guessed = [(w, _grams(i)) for g in r.groups for i in g.ingredients if ESTIMATED in i.name and (w := _keyword(i.name))]
     for s in r.steps:
         text = f"{s.title} {s.description}"
-        if s.setting and s.setting.mode == "scale" and ESTIMATED not in text and any(w in _plain(text) and abs(grams - s.setting.weight) < 5 for w, grams in guessed):
-            joined = f"{s.description or s.title} Menge {ESTIMATED}."
-            if len(joined) <= MAX_DESCRIPTION:
-                s.description = joined
+        if s.setting and s.setting.mode == "scale" and "richtwert" not in text.lower() and any(w in _plain(text) and abs(grams - s.setting.weight) < 5 for w, grams in guessed):
+            plain = re.sub(rf"\s*\({ESTIMATED}\)", "", s.description or s.title)
+            lead = f"Richtwert ({ESTIMATED}): "  # ganz vorn, damit es auf der Maschine sofort auffällt
+            s.description = lead + plain if len(lead + plain) <= MAX_DESCRIPTION else f"Richtwert, Menge {ESTIMATED}."
 
 
 def _plain(text: str) -> str:
@@ -460,6 +462,8 @@ def adapted(answer: Any, base: Recipe) -> Recipe:
     lost = _numbers(before) - known - fine - amounts
     if lost:
         raise ValueError(f"Angaben aus dem Rezept fehlen: {', '.join(sorted(lost))}")
+    if re.search(r"(?:reib|raspel|schneid|schnitzel)(?:scheibe|aufsatz)", text.lower()):
+        raise ValueError("Eine Reib- oder Schneidscheibe hat die Maschine nicht, gerieben wird mit dem Messer")
     hot = water = False
     for n, s in enumerate(new.steps, 1):
         water = water or bool(re.search(r"wasser|brühe|fond|milch", f"{s.title} {s.description}".lower()))
@@ -492,7 +496,7 @@ def adapted(answer: Any, base: Recipe) -> Recipe:
     minutes = {x for g in guesses for x in re.findall(r"(\d+) Min", g)}
     for s in new.steps:  # von Hand übernommene Schätzung bleibt als solche erkennbar
         if not s.setting and ESTIMATED not in s.description and minutes & set(re.findall(r"(\d+) Min", s.description)):
-            if len(marked := f"{s.description} Zeit {ESTIMATED}.") <= MAX_DESCRIPTION:
+            if len(marked := f"{s.description} Zeit ist ein Richtwert ({ESTIMATED}).") <= MAX_DESCRIPTION:
                 s.description = marked
     if not any(s.setting for s in new.steps):
         raise ValueError("Es wird weder die Waage noch eine Stufe benutzt")
