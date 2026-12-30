@@ -94,7 +94,7 @@ from .mcbridge.ai_extract import (
     parse_answer,
     parse_idea,
 )
-from .mcbridge.edit import add_missing_scales, has_machine_steps, mark_estimates, name_amounts, scales_only
+from .mcbridge.edit import add_missing_scales, has_machine_steps, mark_estimates, name_amounts, scales_only, weigh_without_ai
 from .mcbridge.article import find_linked_recipe, recipe_links, same_dish
 from .mcbridge.client import JwtAuth, McApiError, McClient
 from .mcbridge.models import Recipe
@@ -663,7 +663,10 @@ async def _two_versions(hass: HomeAssistant, call: Any, recipe: Recipe, private:
     wanted = call.data.get(ATTR_ADD_SETTINGS)
     if wanted is None:
         wanted = any(e.options.get(CONF_TWO_VERSIONS, True) for e in hass.config_entries.async_entries(DOMAIN))
-    if not wanted or private:
+    if not wanted:
+        return recipe, None
+    if private:  # nie an eine KI, Wiegeschritte gehen auch ohne
+        weigh_without_ai(recipe)
         return recipe, None
     entities = _ai_entities(hass, call.data.get(ATTR_AI_TASK))
 
