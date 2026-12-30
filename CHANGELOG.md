@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.22.0] – 2026-12-30
+### Added
+- **Recipes in progress**: the card shows live what is waiting, being read, changed or saved. You can add the next recipe right away; two are processed at the same time. Finished recipes leave the list, failed ones stay with the reason and can be retried or removed. Running ones can be cancelled. The list survives a restart of Home Assistant.
+- Sensor “Recipes in progress”, actions `retry_job` and `remove_job`, field `background` of `send_recipe`, event `monsieur_cuisine_recipe_failed`.
+### Fixed
+- Cookidoo links entered in the combined field (`request`) could be sent to the chosen AI for the second version. They are never sent to an AI now, no matter how they are entered.
+
 ## [0.21.0] – 2026-12-30
 ### Added
 - **Wishes next to a link**: write what you want changed right behind a recipe or video link, for example “without peppers” or “tofu instead of minced meat”. The recipe is changed before it is saved, in both versions. Excluded ingredients are checked afterwards; if one is still there, the recipe says so. Needs the AI chosen in the settings. Not possible for Cookidoo links, because those pages are never sent to an AI.

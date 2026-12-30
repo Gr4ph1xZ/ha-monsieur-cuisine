@@ -112,6 +112,8 @@ title: My recipes   # optional
 add: true           # optional, false hides the field for adding recipes
 ```
 
+**Recipes in progress** are listed below the input field with their current step. Failed ones can be retried or removed.
+
 **Add recipes** at the top of the card: paste a link or a recipe, or describe what you would like to cook. With a speech-to-text entity chosen in the settings you can also speak (needs https or the companion app). Behind a link you can add what to change, such as “without peppers” or “tofu instead of minced meat” (not for Cookidoo links). A wish without a link is turned into a recipe by the AI; it has not been cooked by anyone, so check it first. Tick the box to put the ingredients on the shopping list chosen in the settings.
 
 It lists your recipes, shows ingredients and steps, and lets you edit or delete them. “Change with AI” uses the AI task from the integration settings: it shows what would change, and nothing is saved until you press *Apply*. The recipe text is sent to that AI, so pick a local model if it should stay at home, and one without tools or device control.
