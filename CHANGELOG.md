@@ -4,6 +4,11 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.15.2] – 2026-12-30
+### Changed
+- Every step names its ingredients **with amounts**, on the machine and in the cooking guide; "weigh everything" shows the full list.
+- Step pictures are checked a second time against their step. Pictures that do not clearly fit are left out, and short videos are sampled more finely.
+
 ## [0.15.1] – 2026-12-30
 ### Fixed
 - Machine version: hot contents are never mixed at high speed, except for puréeing.
