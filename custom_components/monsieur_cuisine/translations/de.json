@@ -35,7 +35,10 @@
           "keep_video": "Videos aufheben",
           "stt_entity": "Spracherkennung",
           "vision_ai": "KI mit Bilderkennung",
-          "shopping_list": "Einkaufsliste"
+          "shopping_list": "Einkaufsliste",
+          "air_fryer_temperature": "Fritteuse: Temperatur",
+          "air_fryer_time": "Fritteuse: Zeit",
+          "air_fryer_start": "Fritteuse: Start"
         },
         "data_description": {
           "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten.",
@@ -44,7 +47,10 @@
           "keep_video": "Speichert das Video zum Rezept in Home Assistant, damit du es später noch ansehen kannst (je bis 150 MB, unter /config/monsieur_cuisine/pictures, auch in Backups). Nur für den eigenen Gebrauch.",
           "stt_entity": "Für die Spracheingabe in der Karte und für Videos, in denen das Rezept gesprochen wird. Der Ton geht dann an diesen Dienst.",
           "vision_ai": "Nur für Videos, in denen das Rezept nur eingeblendet oder gezeigt wird. Einzelbilder des Videos gehen dann an diese KI. Ohne Auswahl wird die KI oben benutzt, falls sie Bilder versteht.",
-          "shopping_list": "Hierhin kommen Zutaten, wenn du es beim Hinzufügen ankreuzt oder in einem Rezept antippst."
+          "shopping_list": "Hierhin kommen Zutaten, wenn du es beim Hinzufügen ankreuzt oder in einem Rezept antippst.",
+          "air_fryer_temperature": "Zahlen-Entität für die Temperatur deiner Heißluftfritteuse. Damit lassen sich Rezeptschritte direkt an die Fritteuse schicken.",
+          "air_fryer_time": "Zahlen-Entität für die Garzeit.",
+          "air_fryer_start": "Taste, Skript oder Schalter zum Starten. Leer lassen, wenn du immer am Gerät starten möchtest."
         }
       }
     }
@@ -248,6 +254,24 @@
         "url": {
           "name": "Link zum Video",
           "description": "Nur nötig, wenn das Rezept nicht aus einem Video stammt."
+        }
+      }
+    },
+    "set_air_fryer": {
+      "name": "Fritteuse einstellen",
+      "description": "Stellt Temperatur und Zeit an der gewählten Heißluftfritteuse ein und startet sie auf Wunsch.",
+      "fields": {
+        "temperature": {
+          "name": "Temperatur",
+          "description": "Grad Celsius."
+        },
+        "minutes": {
+          "name": "Zeit",
+          "description": "Minuten."
+        },
+        "start": {
+          "name": "Starten",
+          "description": "Sofort loslegen. Nur benutzen, wenn der Korb eingesetzt ist."
         }
       }
     }
