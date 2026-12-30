@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.16.1] – 2026-12-30
+### Added
+- Recipes with estimated amounts also get estimated times and temperatures where the source names none, marked "geschätzt".
+### Fixed
+- An ingredient listed twice (dough and topping) is shown at the step where each part is used.
+
 ## [0.16.0] – 2026-12-30
 ### Added
 - **Missing amounts are estimated**, for example when a video names none. Estimates are always marked "geschätzt" – in the ingredient list, in the cooking guide, on the shopping list and in the weighing steps on the machine. Existing recipes: "Create second version" or "Rewrite machine version".
