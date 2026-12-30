@@ -504,6 +504,7 @@
           !classic.length && create(t.versions) && hint(t.versionsHint, create(t.versions)),
           h("ol", { class: "steps" }, list.map((s) => h("li", {}, h("strong", {}, s.title), " ",
             s.setting && h("span", { class: "badge" }, this._setting(s.setting)), s.text && s.text !== s.title && h("div", {}, s.text),
+            s.uses?.length > 0 && h("div", { class: "muted" }, `${t.need}: ${s.uses.join(", ")}`),
             s.picture && picture(s.picture, "")))),
           !old && classic.length > 0 && r.steps.some((s) => s.setting) && create(t.rewrite)].filter(Boolean));
       };
