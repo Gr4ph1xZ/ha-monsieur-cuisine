@@ -39,7 +39,8 @@
           "meal_calendar": "Kalender für andere Mahlzeiten",
           "pantry_list": "Vorratsliste",
           "machine_plug": "Steckdose der Küchenmaschine",
-          "machine_power": "Verbrauch der Küchenmaschine"
+          "machine_power": "Verbrauch der Küchenmaschine",
+          "fridge_camera": "Kühlschrank-Kamera"
         },
         "data_description": {
           "ai_task": "KI-Aufgaben stammen aus anderen Integrationen, z. B. OpenAI, Google Gemini oder Ollama. Zuerst gewählt = zuerst gefragt. Wähle eine KI-Aufgabe ohne Werkzeuge (kein Zugriff auf Home Assistant): Der Text stammt von fremden Webseiten.",
@@ -47,12 +48,13 @@
           "video_helper": "Nur für Links zu Instagram, TikTok oder YouTube. Das passende Add-on liegt im selben GitHub-Projekt. Beispiel: http://hostname-des-add-ons:8787. Leer lassen, wenn du keinen Video-Dienst nutzt.",
           "keep_video": "Speichert das Video zum Rezept in Home Assistant, damit du es später noch ansehen kannst (je bis 150 MB, unter /config/monsieur_cuisine/pictures, auch in Backups). Nur für den eigenen Gebrauch.",
           "stt_entity": "Für die Spracheingabe in der Karte und für Videos, in denen das Rezept gesprochen wird. Der Ton geht dann an diesen Dienst.",
-          "vision_ai": "Nur für Videos, in denen das Rezept nur eingeblendet oder gezeigt wird. Einzelbilder des Videos gehen dann an diese KI. Ohne Auswahl wird die KI oben benutzt, falls sie Bilder versteht.",
+          "vision_ai": "Für Videos, in denen das Rezept nur eingeblendet oder gezeigt wird, und für Fotos von Rezepten und Lebensmitteln. Die Bilder gehen dann an diese KI. Ohne Auswahl wird die KI oben benutzt, falls sie Bilder versteht.",
           "shopping_list": "Hierhin kommen Zutaten, wenn du es beim Hinzufügen ankreuzt oder in einem Rezept antippst.",
           "meal_calendar": "Mahlzeiten ohne Rezept, zum Beispiel „Pizza bestellen“, kommen hierhin. Rezepte stehen immer im Wochenplaner der Maschine.",
           "pantry_list": "To-do-Liste mit dem, was ihr zu Hause habt. Das Fälligkeitsdatum ist das Ablaufdatum. Daraus entstehen Rezeptvorschläge.",
           "machine_plug": "Schaltbare Steckdose. Damit lässt sich die Maschine aus der Karte heraus wecken: Sie schaltet sich nach einigen Minuten selbst ab und startet wieder, wenn der Strom kurz weg war.",
-          "machine_power": "Leistungsmesser der Steckdose. Solange die Maschine arbeitet, wird der Strom nie unterbrochen."
+          "machine_power": "Leistungsmesser der Steckdose. Solange die Maschine arbeitet, wird der Strom nie unterbrochen.",
+          "fridge_camera": "Kamera oder Bild mit Blick in den Kühlschrank, sobald ihr so eines habt. In der Vorratskarte erscheint dann „Kühlschrank ansehen“. Das Bild geht an die KI mit Bilderkennung."
         }
       }
     }
@@ -164,6 +166,10 @@
         "background": {
           "name": "Im Hintergrund",
           "description": "Antwortet sofort mit einer Auftragsnummer. Fortschritt und Fehler zeigen der Sensor „Rezepte in Arbeit“ und die Karte."
+        },
+        "photos": {
+          "name": "Fotos",
+          "description": "Kennungen hochgeladener Rezeptfotos. Setzt normalerweise die Karte."
         }
       }
     },
@@ -390,6 +396,42 @@
         "dry_run": {
           "name": "Nur ansehen",
           "description": "Schätzung zurückgeben, nichts eintragen."
+        }
+      }
+    },
+    "read_pantry_photo": {
+      "name": "Lebensmittel auf Fotos erkennen",
+      "description": "Erkennt Lebensmittel und aufgedruckte Haltbarkeitsdaten. Trägt nichts ein, sondern gibt eine Liste zum Bestätigen zurück.",
+      "fields": {
+        "photos": {
+          "name": "Fotos",
+          "description": "Kennungen hochgeladener Fotos. Setzt normalerweise die Karte."
+        },
+        "camera": {
+          "name": "Kamera",
+          "description": "Statt Fotos das aktuelle Bild dieser Kamera benutzen."
+        }
+      }
+    },
+    "get_shelf_life": {
+      "name": "Haltbarkeiten anzeigen",
+      "description": "Alle Richtwerte, eigene Festlegungen und Gelerntes."
+    },
+    "set_shelf_life": {
+      "name": "Haltbarkeit festlegen",
+      "description": "Legt fest, wie viele Tage ein Lebensmittel hält. Ohne Tage gilt wieder der eingebaute Wert.",
+      "fields": {
+        "name": {
+          "name": "Lebensmittel",
+          "description": "Zum Beispiel Tomaten."
+        },
+        "special": {
+          "name": "Allgemeiner Wert",
+          "description": "Tiefgekühltes, Angebrochenes, Gekochtes oder wie viele Tage vorher etwas als bald fällig gilt."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "0 heißt: hält monatelang, kein Datum setzen."
         }
       }
     }
