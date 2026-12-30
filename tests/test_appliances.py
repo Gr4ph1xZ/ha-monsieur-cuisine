@@ -58,3 +58,26 @@ def test_future_appliance_needs_only_words():
 def test_planner_meals():
     raw = [{"id": 3, "plannedTime": "2027-01-20 00:00:00", "recipe": {"id": 9, "name": "Suppe &amp; Brot", "duration": 20, "thumbnail": {"landscape": "https://x/y.jpg"}}}, {"id": 4}]
     assert planner_meals(raw) == [{"id": "wp:3", "date": "2027-01-20", "title": "Suppe & Brot", "recipe_id": 9, "minutes": 20, "image": "https://x/y.jpg"}]
+
+
+def _convert(text, devices=None, before=()):
+    steps = [{"title": "", "text": t} for t in (*before, text)]
+    return suggest(steps, devices or [{"id": "f", "kind": "air_fryer", "name": "Fritteuse", "start": True, "has_temperature": True, "has_time": True}])[-1]
+
+
+def test_backofen_auf_fritteuse():
+    hit = _convert("Die Kuchen im Backofen backen. Etwa 15 Minuten bei 200 °C (geschätzt).")
+    assert (hit["temperature"], hit["minutes"], hit["oven"]) == (180, 12, {"temperature": 200, "minutes": 15})
+    assert _convert("Im Ofen bei 180 °C Umluft 20 Minuten backen.")["temperature"] == 170
+    assert _convert("Bei 200 °C Ober-/Unterhitze (Umluft 180 °C) 30 Min. im Ofen backen.")["temperature"] == 180
+    assert _convert("Dann 25 Minuten backen.", before=["Backofen auf 220 °C vorheizen."])["temperature"] == 200
+
+
+def test_nicht_umrechnen():
+    assert _convert("Backofen 10 Minuten auf 200 °C vorheizen.") is None
+    assert _convert("Backofen auf 200 °C vorheizen.") is None
+    assert _convert("Im Wasserbad im Ofen bei 150 °C 40 Minuten garen.") is None
+    oven = {"id": "o", "kind": "oven", "name": "Backofen", "start": False, "has_temperature": True, "has_time": True}
+    fryer = {"id": "f", "kind": "air_fryer", "name": "Fritteuse", "start": True, "has_temperature": True, "has_time": True}
+    assert _convert("Im Backofen 15 Minuten bei 200 °C backen.", [fryer, oven])["id"] == "o"
+    assert "oven" not in _convert("In der Heißluftfritteuse 12 Minuten bei 180 °C backen.")
