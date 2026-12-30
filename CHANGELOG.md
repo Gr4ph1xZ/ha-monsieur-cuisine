@@ -4,6 +4,13 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.23.1] – 2026-12-30
+### Changed
+- A machine that has switched itself off is shown as off (mode “ausgeschaltet”, cooking state `off`, speed and remaining time 0) instead of everything being unavailable. “Unavailable” now means a real connection problem.
+### Fixed
+- When the machine is switched on, the integration reconnects at once if its plug or power meter is chosen in the options. Before, this could take up to 15 minutes.
+- Old live values no longer stay visible after the machine has gone quiet.
+
 ## [0.23.0] – 2026-12-30
 ### Added
 - Pantry card (`monsieur-cuisine-pantry-card`): add food and see at once how long it usually keeps, adjust it with +1/−1, mark it as used up (optionally straight onto the shopping list) or look for recipes with it. `compact: true` and `max: 8` for a small overview.

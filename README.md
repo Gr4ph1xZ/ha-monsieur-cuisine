@@ -56,7 +56,7 @@
 
 Set up on the device *Monsieur Cuisine*:
 
-- **Sensors** (live while cooking): cooking state, mode, target temperature, speed, remaining time, recipe, step. Live values are available on the MC Smart; while the device is off they read *unavailable*.
+- **Sensors** (live while cooking): cooking state, mode, target temperature, speed, remaining time, recipe, step. Live values are available on the MC Smart; while the device is off, mode and cooking state say so, and *unavailable* means a real connection problem. With its plug or power meter chosen in the options, the integration notices at once when the machine is switched on.
 - **Binary sensors**: preheating, scale active, cloud connection (diagnostic).
 - **Sensor** *Own recipes*: number of your own recipes.
 - **To-do list** *Shopping list* and **calendar** *Weekly planner* from your account (the calendar can be edited).
