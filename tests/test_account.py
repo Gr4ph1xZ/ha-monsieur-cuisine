@@ -132,6 +132,12 @@ def test_planner_event_voll():
     assert "https://x/y" in ev.description and "90 min" in ev.description
 
 
+def test_planner_event_ohne_kaputten_link():
+    ev = planner_event({"id": 3, "plannedTime": "2026-12-30 00:00:00",
+                        "recipe": {"name": "Brot", "url": "https://www.monsieur-cuisine.com/de/recipe/null", "duration": 20}})
+    assert ev.description == "Dauer: 20 min"
+
+
 def test_planner_event_ohne_datum_ist_none():
     assert planner_event({"id": 1, "recipe": {"name": "X"}}) is None
 
