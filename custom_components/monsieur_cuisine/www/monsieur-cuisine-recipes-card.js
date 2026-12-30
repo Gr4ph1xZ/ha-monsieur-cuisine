@@ -9,6 +9,11 @@
 
   const TEXT = {
     de: {
+      shoot: "Kamera", pickPicture: "Bild wählen", photoWish: "Wunsch zum Foto (freiwillig), z. B. „ohne Paprika“", photos: (n) => (n === 1 ? "1 Foto" : `${n} Fotos`), dropPhoto: "Foto entfernen", max6p: "Höchstens sechs Fotos auf einmal.", badPhoto: "Das Foto ließ sich nicht hochladen.",
+      seeing: "Die Fotos werden angesehen. Das dauert meist unter einer Minute …", seen: "Das habe ich erkannt", seenHint: "Bitte kurz prüfen. Eingetragen wird nur, was angehakt ist.", seenNone: "Auf dem Foto habe ich keine Lebensmittel erkannt. Am besten näher ran und bei gutem Licht.",
+      printed: "Datum gelesen", guessedDate: "geschätzt", alreadyThere: "steht schon im Vorrat", enterN: (n) => `${n} eintragen`, fridgeLook: "Kühlschrank ansehen",
+      shelf: "Haltbarkeiten", shelfHint: "Tage ab dem Eintragen. 0 heißt: hält monatelang, kein Datum. Ein Datum von der Packung geht immer vor.", shelfOwn: "Von dir festgelegt", shelfLearned: "Dazugelernt", shelfAll: "Eingebaute Richtwerte", shelfGeneral: "Allgemein", shelfFind: "Lebensmittel suchen", shelfNew: "Neues Lebensmittel", daysUnit: "Tage", reset: "Zurücksetzen", standard: (n) => `Standard: ${n}`, byYou: "aus deiner Korrektur", byAi: "von der KI geschätzt", quick: "verdirbt schnell", showAll: (n) => `Alle ${n} anzeigen`, storedOk: "Gespeichert.",
+      special: { frozen: "Tiefgekühltes", opened: "Angebrochenes höchstens", cooked: "Gekochtes und Reste", soon: "Als bald fällig melden, so viele Tage vorher" },
       pantry: "Vorrat", pantryHint: "z. B. 3 Tomaten, Milch bis 5.1.", enter: "Eintragen", putTitle: "In den Vorrat", pantryEmpty: "Noch nichts eingetragen.", noDate: "ohne Datum", keeps: "lange haltbar",
       guessing: "wird geschätzt …", left: (n, about) => (n < 0 && about ? "bitte prüfen" : n < -1 ? `seit ${-n} Tagen abgelaufen` : n === -1 ? "gestern abgelaufen" : n === 0 ? "heute" : n === 1 ? "morgen" : `noch ${about ? "ca. " : ""}${n} Tage`), until: "bis",
       onPack: "Richtwert. Steht auf der Packung ein Datum, gilt das.", askAi: "Kenne ich noch nicht. Die KI schätzt nach dem Eintragen.", setLater: "Kenne ich nicht. Du kannst danach ein Datum setzen.",
@@ -46,7 +51,7 @@
       volume: (x) => `Du brauchst ${x} Wasser.`, fryStart: "Jetzt starten", fryRuns: (n) => `${n} läuft.`, fryHand: "Bitte am Gerät starten.", guess: "Richtwert",
       jobs: "In Arbeit", again: "Erneut versuchen", drop: "Entfernen", halt: "Abbrechen", dropSure: "Noch einmal tippen zum Abbrechen", failed: "Fehlgeschlagen",
       queued: "Wird unten verarbeitet. Du kannst schon das nächste Rezept hinzufügen.", since: (n) => (n < 1 ? "gerade eben" : `seit ${n} Min.`),
-      stages: { waiting: "Wartet", reading: "Rezept wird gelesen", video: "Video wird ausgewertet", creating: "Rezept wird geschrieben", wish: "Änderungswunsch wird eingearbeitet", writing: "Mengen und Maschinenschritte werden geschrieben", saving: "Wird gespeichert" },
+      stages: { photo: "Foto wird gelesen", waiting: "Wartet", reading: "Rezept wird gelesen", video: "Video wird ausgewertet", creating: "Rezept wird geschrieben", wish: "Änderungswunsch wird eingearbeitet", writing: "Mengen und Maschinenschritte werden geschrieben", saving: "Wird gespeichert" },
       wake: "Küchenmaschine wecken", waking: "Der Strom wird kurz unterbrochen, dann startet die Maschine. Das dauert etwa eine Minute …", awake: "Die Küchenmaschine ist bereit.",
       plan: "Einplanen", planTitle: "Essensplan", todayPlan: "Heute geplant", nothingToday: "Für heute ist nichts geplant.", nothingWeek: "In den nächsten Tagen ist nichts geplant.",
       addMeal: "Mahlzeit einplanen", which: "Für welchen Tag?", otherDay: "Anderer Tag", today: "Heute", tomorrow: "Morgen", meal: "Was gibt es?", mealHint: "Rezept suchen oder etwas anderes eintragen …",
@@ -73,6 +78,11 @@
       noMic: "Das Mikrofon ist hier nicht verfügbar. Es braucht eine sichere Verbindung (https) oder die Home-Assistant-App und deine Erlaubnis.",
     },
     en: {
+      shoot: "Camera", pickPicture: "Choose picture", photoWish: "Wish for the photo (optional), e.g. “without peppers”", photos: (n) => (n === 1 ? "1 photo" : `${n} photos`), dropPhoto: "Remove photo", max6p: "Six photos at most.", badPhoto: "The photo could not be uploaded.",
+      seeing: "Looking at the photos. This usually takes less than a minute …", seen: "This is what I found", seenHint: "Please check. Only ticked items are added.", seenNone: "I could not see any food in the photo. Try closer up and in good light.",
+      printed: "date read", guessedDate: "estimated", alreadyThere: "already in the pantry", enterN: (n) => `Add ${n}`, fridgeLook: "Look into the fridge",
+      shelf: "Shelf lives", shelfHint: "Days from adding. 0 means: keeps for months, no date. A date on the package always wins.", shelfOwn: "Set by you", shelfLearned: "Learned", shelfAll: "Built-in guide values", shelfGeneral: "General", shelfFind: "Search food", shelfNew: "New food", daysUnit: "days", reset: "Reset", standard: (n) => `Default: ${n}`, byYou: "from your correction", byAi: "estimated by the AI", quick: "spoils quickly", showAll: (n) => `Show all ${n}`, storedOk: "Saved.",
+      special: { frozen: "Frozen food", opened: "Opened food, at most", cooked: "Cooked food and leftovers", soon: "Report as due soon, this many days ahead" },
       pantry: "Pantry", pantryHint: "e.g. 3 tomatoes, milk until 5.1.", enter: "Add", putTitle: "Add to pantry", pantryEmpty: "Nothing added yet.", noDate: "no date", keeps: "keeps for long",
       guessing: "being estimated …", left: (n, about) => (n < 0 && about ? "please check" : n < -1 ? `expired ${-n} days ago` : n === -1 ? "expired yesterday" : n === 0 ? "today" : n === 1 ? "tomorrow" : `${about ? "about " : ""}${n} days left`), until: "until",
       onPack: "Guide value. A date on the package takes precedence.", askAi: "I don’t know this one yet. The AI estimates it after adding.", setLater: "I don’t know this one. You can set a date afterwards.",
@@ -110,7 +120,7 @@
       volume: (x) => `You need ${x} of water.`, fryStart: "Start now", fryRuns: (n) => `${n} is running.`, fryHand: "Please start it at the device.", guess: "Estimate",
       jobs: "In progress", again: "Try again", drop: "Remove", halt: "Cancel", dropSure: "Tap again to cancel", failed: "Failed",
       queued: "Processing below. You can already add the next recipe.", since: (n) => (n < 1 ? "just now" : `for ${n} min`),
-      stages: { waiting: "Waiting", reading: "Reading the recipe", video: "Analysing the video", creating: "Writing the recipe", wish: "Applying your change", writing: "Writing amounts and machine steps", saving: "Saving" },
+      stages: { photo: "Reading the photo", waiting: "Waiting", reading: "Reading the recipe", video: "Analysing the video", creating: "Writing the recipe", wish: "Applying your change", writing: "Writing amounts and machine steps", saving: "Saving" },
       wake: "Wake the machine", waking: "Power is cut briefly, then the machine starts. This takes about a minute …", awake: "The machine is ready.",
       plan: "Plan", planTitle: "Meal plan", todayPlan: "Planned today", nothingToday: "Nothing planned for today.", nothingWeek: "Nothing planned for the next days.",
       addMeal: "Plan a meal", which: "For which day?", otherDay: "Other day", today: "Today", tomorrow: "Tomorrow", meal: "What are you having?", mealHint: "Search a recipe or enter something else …",
@@ -167,6 +177,20 @@
     .guessed { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 2px 0; }
     .put { display: flex; flex-wrap: wrap; gap: 8px; }
     .put input { flex: 1 1 180px; width: auto; margin: 0; }
+    .shots { display: flex; flex-wrap: wrap; gap: 8px; }
+    .shots:not(:empty) { margin-top: 10px; }
+    .shots button { position: relative; padding: 0; width: 76px; height: 76px; overflow: hidden; }
+    .shots img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .shots span { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; background: rgba(0, 0, 0, .65); color: #fff; font-size: .8rem; }
+    .found { display: grid; grid-template-columns: auto minmax(0, 1fr) 150px; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--divider-color); }
+    .found input { margin: 0; }
+    .found small { grid-column: 2 / -1; color: var(--secondary-text-color); }
+    .life { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--divider-color); }
+    .life > span:first-child { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+    .life small { display: block; color: var(--secondary-text-color); font-size: .85rem; }
+    .life input { width: 84px; margin: 0; text-align: right; }
+    .life button { padding: 6px 10px; }
+    @media (max-width: 480px) { .found { grid-template-columns: auto 1fr; } .found input[type=date] { grid-column: 2; } }
     .spin { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--divider-color); border-top-color: var(--primary-color); animation: spin 1s linear infinite; }
     .waiting .spin { animation: none; border-top-color: var(--divider-color); }
     @keyframes spin { to { transform: rotate(1turn); } }
@@ -286,6 +310,31 @@
   const nice = (a) => String(a || "").replace(/^(\d*)[.,](5|25|75)$/, (_, n, f) => `${n === "0" ? "" : n}${{ 5: "½", 25: "¼", 75: "¾" }[f]}`);
   const picture = (url, cls) => (/^(https:\/\/|\/api\/monsieur_cuisine\/picture\/)/.test(url || "")
     ? h("img", { class: cls, src: url, alt: "", loading: "lazy" }) : h("div", { class: cls }));
+
+  // Fotos: am Handy direkt mit der Kamera, sonst aus der Galerie oder vom PC
+  const photoButtons = (t, take) => {
+    const pick = (camera) => {
+      const input = h("input", { type: "file", accept: "image/*", hidden: true, multiple: !camera, onchange: () => { const files = [...input.files]; input.value = ""; if (files.length) take(files); } });
+      if (camera) input.setAttribute("capture", "environment");
+      return [input, h("button", { onclick: () => input.click() }, h("ha-icon", { icon: camera ? "mdi:camera" : "mdi:image-plus", "aria-hidden": "true" }), " ", camera ? t.shoot : t.pickPicture)];
+    };
+    return [...(matchMedia("(pointer: coarse)").matches ? pick(true) : []), ...pick(false)];
+  };
+  // Vor dem Hochladen verkleinern: schneller unterwegs, und Ort und Kameradaten bleiben auf dem Gerät
+  const upload = async (hass, file, t) => {
+    let body = file;
+    try {
+      const picture = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const scale = Math.min(1, 2200 / Math.max(picture.width, picture.height));
+      const canvas = h("canvas", { width: Math.round(picture.width * scale), height: Math.round(picture.height * scale) });
+      canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+      body = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.88)) || file;
+    } catch { /* dann eben das Original */ }
+    const res = await hass.fetchWithAuth("/api/monsieur_cuisine/photo", { method: "POST", body });
+    const answer = await res.json().catch(() => ({}));
+    if (!res.ok || !answer.id) throw new Error(answer.message || t.badPhoto);
+    return answer.id;
+  };
 
   let pending = null;  // Zutaten, mit denen die Rezeptkarte gleich suchen soll
   const cooks = new Set();  // sichtbare Rezeptkarten, die suchen können
@@ -696,12 +745,27 @@
       const box = h("div", { "aria-live": "polite" });
       const say = (cls, ...c) => box.replaceChildren(h("div", { class: `msg ${cls}` }, ...c));
       const mic = h("button", { hidden: true, onclick: () => this._speak(mic, text, say, go) }, t.speak);
+      let shots = [];
+      const strip = h("div", { class: "shots" });
+      const show = () => {
+        strip.replaceChildren(...shots.map((s, n) => h("button", { "aria-label": `${t.dropPhoto} ${n + 1}`, title: t.dropPhoto, onclick: () => { URL.revokeObjectURL(s.src); shots.splice(n, 1); show(); } }, h("img", { src: s.src, alt: "" }), h("span", {}, "✕"))));
+        text.placeholder = shots.length ? t.photoWish : this._features?.ai ? t.addHint : t.addHintLink;
+      };
+      const camera = h("span", { class: "row", style: "display:none;margin:0" }, photoButtons(t, (files) => {
+        if (shots.length + files.length > 6) say("warn", t.max6p);
+        shots = [...shots, ...files.map((file) => ({ file, src: URL.createObjectURL(file) }))].slice(0, 6);
+        show();
+      }));
       const go = h("button", { class: "main", onclick: async () => {
         const request = text.value.trim();
-        if (request.length < 3) { text.focus(); return; }
+        if (request.length < 3 && !shots.length) { text.focus(); return; }
         [go, mic, text, tick].forEach((e) => { e.disabled = true; });
         try {
-          const job = await this._call("send_recipe", { request, background: true });
+          const photos = await Promise.all(shots.map((s) => upload(this._hass, s.file, t)));
+          const job = await this._call("send_recipe", { ...(photos.length ? { photos, ...(request && { instruction: request }) } : { request }), background: true });
+          shots.forEach((s) => URL.revokeObjectURL(s.src));
+          shots = [];
+          show();
           this._mine.set(job.job_id, tick.checked);
           text.value = "";
           tick.checked = false;
@@ -726,11 +790,12 @@
         const f = this._features;
         label.style.display = f.shopping_list ? "" : "none";
         mic.style.display = f.speech && f.ai ? "" : "none";
+        camera.style.display = f.photos ? "" : "none";
         label.hidden = mic.hidden = false;
-        text.placeholder = f.ai ? t.addHint : t.addHintLink;
+        show();
       };
       label.style.display = mic.style.display = "none";
-      return h("div", { class: "add" }, text, h("div", { class: "row" }, label, mic, go), box);
+      return h("div", { class: "add" }, text, strip, h("div", { class: "row" }, label, camera, mic, go), box);
     }
 
     // Aufnehmen, bis noch einmal getippt wird; der Text landet zum Prüfen im Feld
@@ -1311,6 +1376,89 @@
   const plus = (days, from) => { const d = from ? new Date(`${from}T12:00`) : new Date(); d.setDate(d.getDate() + days); return iso(d); };
   const daysTo = (due) => Math.round((new Date(`${due}T12:00`) - new Date(`${iso(new Date())}T12:00`)) / DAY);
 
+  // Haltbarkeiten ansehen und ändern, als Karte oder im Fenster
+  class ShelfEditor {
+    constructor(hass, t) {
+      this.hass = hass;
+      this.t = t;
+      this.note = h("div", { "aria-live": "polite" });
+      this.body = h("div", {}, h("div", { class: "muted" }, t.loading));
+      this.list = h("div");
+      this.find = h("input", { type: "search", placeholder: t.shelfFind, "aria-label": t.shelfFind, oninput: () => { this.all = false; this.drawList(); } });
+      this.el = h("div", {}, h("div", { class: "muted" }, t.shelfHint), this.note, this.body);
+      this.call("get_shelf_life", {});
+    }
+
+    async call(service, data) {
+      try {
+        const res = await this.hass.callWS({ type: "call_service", domain: "monsieur_cuisine", service, service_data: data, return_response: true });
+        this.data = res.response;
+        this.draw();
+        if (service !== "get_shelf_life") {
+          this.note.replaceChildren(h("div", { class: "msg", role: "status" }, this.t.storedOk));
+          clearTimeout(this.quiet);
+          this.quiet = setTimeout(() => this.note.replaceChildren(), 3000);
+        }
+      } catch (err) {
+        this.note.replaceChildren(h("div", { class: "msg error", role: "alert" }, err?.message || String(err)));
+      }
+    }
+
+    row(name, days, change, small, reset) {
+      const input = h("input", { type: "number", min: 0, max: 3650, step: 1, inputMode: "numeric", value: days, "aria-label": `${name}: ${this.t.daysUnit}`,
+        onchange: () => { const n = Number(input.value); if (input.value === "" || !Number.isInteger(n) || n < 0 || n > 3650) { input.value = days; return; } change(n); } });
+      return h("div", { class: "life" }, h("span", {}, name, small && h("small", {}, small)), input, h("span", {}, this.t.daysUnit), reset && h("button", { onclick: reset, "aria-label": `${this.t.reset}: ${name}` }, this.t.reset));
+    }
+
+    food(f) {
+      const t = this.t;
+      return this.row(f.name, f.days, (days) => this.call("set_shelf_life", { name: f.name, days }),
+        [f.by && (f.by === "you" ? t.byYou : t.byAi), f.own && f.default !== null && t.standard(f.default), f.quick && t.quick].filter(Boolean).join(" · "),
+        (f.own || f.by) && (() => this.call("set_shelf_life", { name: f.name })));
+    }
+
+    draw() {
+      const t = this.t, { foods, learned, special, special_default: usual } = this.data;
+      const name = h("input", { type: "text", maxLength: 80, placeholder: t.shelfNew, "aria-label": t.shelfNew, style: "flex:1 1 150px;width:auto;text-align:left" });
+      const days = h("input", { type: "number", min: 0, max: 3650, inputMode: "numeric", "aria-label": t.daysUnit });
+      const own = foods.filter((f) => f.own);
+      this.body.replaceChildren(
+        h("h3", {}, t.shelfOwn), ...own.map((f) => this.food(f)),
+        h("div", { class: "life" }, name, days, h("span", {}, t.daysUnit), h("button", { class: "main", onclick: () => {
+          if (!name.value.trim() || days.value === "") { (name.value.trim() ? days : name).focus(); return; }
+          this.call("set_shelf_life", { name: name.value.trim(), days: Number(days.value) });
+        } }, t.enter)),
+        ...(learned.length ? [h("h3", {}, t.shelfLearned), ...learned.map((f) => this.food(f))] : []),
+        h("h3", {}, t.shelfGeneral), ...Object.keys(t.special).map((k) => this.row(t.special[k], special[k], (n) => this.call("set_shelf_life", { special: k, days: n }),
+          special[k] !== usual[k] && t.standard(usual[k]), special[k] !== usual[k] && (() => this.call("set_shelf_life", { special: k })))),
+        h("h3", {}, t.shelfAll), this.find, this.list);
+      this.drawList();
+    }
+
+    drawList() {
+      const wanted = this.find.value.trim().toLowerCase();
+      const hits = this.data.foods.filter((f) => !f.own && f.name.toLowerCase().includes(wanted));
+      const some = this.all ? hits : hits.slice(0, 25);
+      this.list.replaceChildren(...some.map((f) => this.food(f)), ...(some.length < hits.length ? [h("div", { class: "row" }, h("button", { onclick: () => { this.all = true; this.drawList(); } }, this.t.showAll(hits.length)))] : []),
+        ...(hits.length ? [] : [h("div", { class: "muted", style: "margin-top:8px" }, "–")]));
+    }
+  }
+
+  class ShelfCard extends HTMLElement {
+    constructor() { super(); this.attachShadow({ mode: "open" }); }
+    setConfig(config) { this._config = config || {}; }
+    static getStubConfig() { return {}; }
+    getCardSize() { return 8; }
+    getGridOptions() { return { columns: "full", min_columns: 6 }; }
+    set hass(hass) {
+      const lang = (hass.locale?.language || hass.language || "en").startsWith("de") ? "de" : "en";
+      if (this._editor && lang === this._lang) { this._editor.hass = hass; return; }
+      this._lang = lang;
+      this._editor = new ShelfEditor(hass, TEXT[lang]);
+      this.shadowRoot.replaceChildren(h("style", { textContent: CSS }), h("ha-card", {}, h("div", { class: "head" }, h("h2", {}, this._config.title || TEXT[lang].shelf)), this._editor.el));
+    }
+  }
+
   class PantryCard extends HTMLElement {
     constructor() {
       super();
@@ -1354,7 +1502,8 @@
       this.shadowRoot.replaceChildren(h("style", { textContent: CSS + (small ? "ha-card { padding: 12px 14px; } .head { margin-bottom: 8px; }" : "") }),
         h("ha-card", {},
           h("div", { class: "head" }, h("h2", { style: small ? "font-size:1rem" : "" }, this._config.title || t.pantry),
-            small && h("button", { onclick: () => this._show(t.putTitle, this._form(true)) }, `+ ${t.enter}`)),
+            small ? h("button", { onclick: () => this._show(t.putTitle, this._form(true)) }, `+ ${t.enter}`)
+              : h("button", { class: "icon", title: t.shelf, "aria-label": t.shelf, onclick: () => this._show(t.shelf, new ShelfEditor(this._hass, t).el) }, h("ha-icon", { icon: "mdi:cog-outline", "aria-hidden": "true" }))),
           small ? "" : this._form(),
           this._note, this._grid),
         this._dialog);
@@ -1424,7 +1573,58 @@
         oninput: () => { own = {}; clearTimeout(timer); timer = setTimeout(look, 250); }, onkeydown: (e) => { if (e.key === "Enter") save(); } });
       const go = h("button", { class: "main", onclick: save }, t.enter);
       if (inDialog) setTimeout(() => input.focus(), 50);
-      return h("div", { style: inDialog ? "" : "margin-bottom:14px" }, h("div", { class: "put" }, input, go), hint, box);
+      const a = this._state?.attributes || {};
+      const more = h("div", { class: "row", style: `margin-top:8px;${a.photos ? "" : "display:none"}` }, photoButtons(t, (files) => this._look(files)),
+        h("button", { style: a.camera ? "" : "display:none", onclick: () => this._look() }, h("ha-icon", { icon: "mdi:fridge-outline", "aria-hidden": "true" }), " ", t.fridgeLook));
+      if (!inDialog) this._more = more;
+      return h("div", { style: inDialog ? "" : "margin-bottom:14px" }, h("div", { class: "put" }, input, go), more, hint, box);
+    }
+
+    // Fotos oder das Bild aus dem Kühlschrank ansehen lassen, dann bestätigen
+    async _look(files) {
+      const t = this._t;
+      const box = h("div", { "aria-live": "polite" }, h("div", { class: "msg row", style: "align-items:center;margin-top:0" }, h("span", { class: "spin" }), h("span", { style: "flex:1" }, t.seeing)));
+      const again = h("div", { class: "row" }, photoButtons(t, (more) => this._look(more)));
+      const mine = this._looking = {};
+      this._openAll = false;
+      this._show(files ? t.photos(Math.min(files.length, 6)) : t.fridgeLook, box);
+      try {
+        const data = files ? { photos: await Promise.all(files.slice(0, 6).map((f) => upload(this._hass, f, t))) } : {};
+        const { items } = await this._call("monsieur_cuisine", "read_pantry_photo", data, true);
+        if (mine !== this._looking || !this._dialog.open) return;
+        if (!items.length) { box.replaceChildren(h("div", { class: "msg warn" }, t.seenNone), again); return; }
+        this._confirm(items, again);
+      } catch (err) {
+        if (mine === this._looking) box.replaceChildren(this._error(err), again);
+      }
+    }
+
+    _confirm(items, again) {
+      const t = this._t;
+      const box = h("div", { "aria-live": "polite" });
+      const rows = items.map((i) => {
+        const tick = h("input", { type: "checkbox", checked: !i.there, "aria-label": i.name, onchange: () => count() });
+        const name = h("input", { type: "text", value: i.name, maxLength: 120, "aria-label": t.ingredient });
+        const date = h("input", { type: "date", value: i.due || "", "aria-label": `${t.bestBefore}: ${i.name}` });
+        const note = [i.there && t.alreadyThere, i.read ? `${t.printed} · ${t.left(daysTo(i.due))}` : i.due ? `${t.guessedDate} · ${t.left(daysTo(i.due), true)}` : i.long ? t.keeps : i.ask ? t.askAi : t.setLater].filter(Boolean).join(" · ");
+        return { i, tick, name, date, el: h("div", { class: "found" }, tick, name, date, h("small", {}, note)) };
+      });
+      const chosen = () => rows.filter((r) => r.tick.checked && r.name.value.trim());
+      const go = h("button", { class: "main", onclick: async () => {
+        go.disabled = true;
+        try {
+          // geschätzte Daten nicht mitgeben, sonst gelten sie als von der Packung
+          await this._call("monsieur_cuisine", "add_to_pantry", { items: chosen().map((r) => ({ name: r.name.value.trim(), ...(r.date.value && (r.i.read || r.date.value !== r.i.due) ? { due: r.date.value } : {}) })) }, true);
+          this._dialog.close();
+          this._tell(t.added(chosen().map((r) => r.name.value.trim()).join(", ")));
+        } catch (err) {
+          box.replaceChildren(this._error(err));
+          go.disabled = false;
+        }
+      } });
+      const count = () => { const n = chosen().length; go.textContent = t.enterN(n); go.disabled = !n; };
+      count();
+      this._show(t.seen, h("div", { class: "muted" }, t.seenHint), ...rows.map((r) => r.el), box, h("div", { class: "row" }, go), again);
     }
 
     _items() { return this._state?.attributes?.items || []; }
@@ -1432,13 +1632,17 @@
     _tile(i) {
       const t = this._t;
       const n = i.due ? daysTo(i.due) : null;
-      return h("button", { class: n === null ? "none" : n < 0 ? "over" : n <= 3 ? "soon" : "", onclick: () => this._edit(i) }, h("strong", {}, i.name),
+      return h("button", { class: n === null ? "none" : n < 0 ? "over" : n <= (this._state.attributes.soon_days ?? 3) ? "soon" : "", onclick: () => this._edit(i) }, h("strong", {}, i.name),
         h("small", {}, n === null ? (i.guessing ? t.guessing : i.long ? t.keeps : t.noDate) : t.left(n, i.estimated)));
     }
 
     _draw() {
       const t = this._t;
       const items = this._items();
+      if (this._more) {
+        this._more.style.display = this._state?.attributes?.photos ? "" : "none";
+        this._more.lastElementChild.style.display = this._state?.attributes?.camera ? "" : "none";
+      }
       const max = this._config.max || Infinity;
       const cut = items.length > max ? items.slice(0, max - 1) : items;
       if (!this._state?.attributes?.list) { this._grid.replaceChildren(h("div", { class: "muted" }, t.pantrySetup)); return; }
@@ -1503,9 +1707,12 @@
 
   customElements.define(TAG, RecipesCard);
   customElements.define("monsieur-cuisine-pantry-card", PantryCard);
+  customElements.define("monsieur-cuisine-shelf-life-card", ShelfCard);
   window.customCards = window.customCards || [];
   window.customCards.push({ type: TAG, name: "Monsieur Cuisine: Meine Rezepte",
     description: "Rezepte hinzufügen (Link, Text oder Sprache), ansehen, bearbeiten, per KI ändern und löschen." });
+  window.customCards.push({ type: "monsieur-cuisine-shelf-life-card", name: "Monsieur Cuisine: Haltbarkeiten",
+    description: "Festlegen, wie lange Lebensmittel halten." });
   window.customCards.push({ type: "monsieur-cuisine-pantry-card", name: "Monsieur Cuisine: Vorrat",
     description: "Lebensmittel mit Ablaufdatum. Wie lange etwas hält, wird vorgeschlagen." });
 })();
