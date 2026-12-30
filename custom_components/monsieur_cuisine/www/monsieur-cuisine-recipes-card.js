@@ -44,6 +44,12 @@
       addMeal: "Mahlzeit einplanen", which: "Für welchen Tag?", otherDay: "Anderer Tag", today: "Heute", tomorrow: "Morgen", meal: "Was gibt es?", mealHint: "Rezept suchen oder etwas anderes eintragen …",
       mealOnly: "Rezept suchen …", asText: (x) => `„${x}“ eintragen`, planned: (d) => `Eingeplant für ${d}.`, synced: "Steht auch im Wochenplaner der Küchenmaschine.", planning: "Wird eingeplant …",
       unplan: "Aus dem Plan nehmen", unplanSure: "Noch einmal tippen zum Entfernen", cookNow: "Kochen",
+      what2: "Was kann ich kochen?", addIngr: "Zutat eingeben …", findIt: "Rezepte suchen", finding: "Deine Rezepte und der Monsieur-Cuisine-Katalog werden durchsucht …",
+      ownHits: "Deine Rezepte", catHits: "Aus dem Monsieur-Cuisine-Katalog", noOwn: "Keines deiner Rezepte passt.", noCat: "Nichts Passendes gefunden.", usesIt: "Verbraucht", missing: (n, x) => (n ? `Fehlt noch: ${x}` : "Alles da."), more: (n) => ` und ${n} weitere`,
+      invent: "Neues Rezept erfinden", inventHint: "Die KI denkt sich etwas mit diesen Zutaten aus und speichert es bei deinen Rezepten. Das dauert einige Minuten.", inventWish: (x) => `Ein Gericht, das diese Zutaten aufbraucht: ${x}`,
+      soon: "Bald aufbrauchen", inDays: (n) => (n < 0 ? "abgelaufen" : n === 0 ? "heute" : n === 1 ? "morgen" : `${n} Tage`), pickIngr: "Bitte mindestens eine Zutat wählen.", max6: "Höchstens sechs Zutaten auf einmal.",
+      inCatalog: (x) => `Im Katalog nach „${x}“ suchen`, searchIngr: "Name oder Zutat suchen", website: "Auf der Website öffnen", official: "Koch-Team", reviews: (r, n) => `★ ${String(r).replace(".", ",")} (${n})`,
+      instead: (f, v) => `Statt Backofen: ${f.name}${v}`, converted: (o) => `Umgerechnet aus ${o.temperature} °C, ${o.minutes} Min. im Backofen, also ein Richtwert. Passt es nicht nebeneinander in den Korb, in Portionen garen. Kurz vor Schluss nachsehen.`,
       machine: "Küchenmaschine", classic: "Klassisch", version: "Version",
       versions: "Zweite Version erstellen", versionsHint: "Dieses Rezept gibt es erst in einer Version.",
       versionsAgain: "Klassische Version erneuern", outdated: "Die Zutaten wurden geändert, die klassische Version passt vielleicht nicht mehr.",
@@ -94,6 +100,12 @@
       addMeal: "Plan a meal", which: "For which day?", otherDay: "Other day", today: "Today", tomorrow: "Tomorrow", meal: "What are you having?", mealHint: "Search a recipe or enter something else …",
       mealOnly: "Search a recipe …", asText: (x) => `Enter “${x}”`, planned: (d) => `Planned for ${d}.`, synced: "Also in the weekly planner of the machine.", planning: "Planning …",
       unplan: "Remove from plan", unplanSure: "Tap again to remove", cookNow: "Cook",
+      what2: "What can I cook?", addIngr: "Enter an ingredient …", findIt: "Find recipes", finding: "Searching your recipes and the Monsieur Cuisine catalog …",
+      ownHits: "Your recipes", catHits: "From the Monsieur Cuisine catalog", noOwn: "None of your recipes fits.", noCat: "Nothing suitable found.", usesIt: "Uses", missing: (n, x) => (n ? `Still needed: ${x}` : "You have everything."), more: (n) => ` and ${n} more`,
+      invent: "Invent a new recipe", inventHint: "The AI makes something up with these ingredients and saves it to your recipes. This takes a few minutes.", inventWish: (x) => `A dish that uses up these ingredients: ${x}`,
+      soon: "Use up soon", inDays: (n) => (n < 0 ? "expired" : n === 0 ? "today" : n === 1 ? "tomorrow" : `${n} days`), pickIngr: "Please choose at least one ingredient.", max6: "Six ingredients at most.",
+      inCatalog: (x) => `Search the catalog for “${x}”`, searchIngr: "Search name or ingredient", website: "Open on the website", official: "Chef team", reviews: (r, n) => `★ ${r} (${n})`,
+      instead: (f, v) => `Instead of the oven: ${f.name}${v}`, converted: (o) => `Converted from ${o.temperature} °C, ${o.minutes} min in the oven, so this is an estimate. If it does not fit side by side, cook in batches. Check shortly before the end.`,
       machine: "Machine", classic: "Classic", version: "Version",
       versions: "Create second version", versionsHint: "This recipe has only one version so far.",
       versionsAgain: "Renew classic version", outdated: "The ingredients have changed, the classic version may no longer fit.",
@@ -131,6 +143,12 @@
     .meal.big .name { font-size: 1.1rem; font-weight: 500; }
     .meal .when { flex: none; width: 84px; color: var(--secondary-text-color); font-size: .9rem; }
     .meal > button:not(.name) { flex: none; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+    .chips button { min-height: 44px; padding: 6px 14px; border-radius: 22px; }
+    .chips button[aria-pressed=true] { background: var(--primary-color); border-color: transparent; color: var(--text-primary-color, #fff); }
+    .chips small { opacity: .8; }
+    .hit .name small { display: block; font-size: .85rem; font-weight: 400; color: var(--secondary-text-color); }
+    .hit > img { width: 92px; height: 72px; }
     .days { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
     .days button { min-height: 56px; }
     .guide .fry button { font-size: 1.1em; min-height: 56px; }
@@ -284,6 +302,10 @@
       this._resume = h("div");
       this._planBox = h("div", { class: "plan" });
       this._wakeBox = h("div", { "aria-live": "polite" });
+      this._cookBox = h("div");
+      this._chips = h("div", { class: "chips" });
+      this._search = h("input", { type: "search", placeholder: t.searchIngr, "aria-label": t.searchIngr, style: "margin-bottom:12px",
+        oninput: (e) => { this._query = e.target.value.trim().toLowerCase(); this._draw(); } });
       const only = ["plan", "today"].includes(this._config?.show);
       this.shadowRoot.append(
         h("style", { textContent: CSS }),
@@ -292,8 +314,9 @@
             h("button", { class: "icon", title: t.reload, "aria-label": t.reload, onclick: () => this._load() }, "↻")),
           this._resume, this._wakeBox, this._planBox,
           this._config?.add === false || only ? "" : this._addForm(),
-          only ? "" : h("input", { type: "search", placeholder: t.search, "aria-label": t.search, style: "margin-bottom:12px",
-            oninput: (e) => { this._query = e.target.value.trim().toLowerCase(); this._draw(); } }),
+          only ? "" : this._cookBox,
+          only ? "" : this._search,
+          only ? "" : this._chips,
           this._status, only ? "" : this._list),
         this._dialog);
       this._restore();
@@ -315,6 +338,11 @@
         const res = await this._call("list_recipes");
         this._recipes = res.recipes;
         this._features = res.features || {};
+        this._expiring = res.expiring || [];
+        // Zutaten neuer Rezepte lädt der Server nach, dann noch einmal holen
+        clearTimeout(this._again);
+        if (res.indexing && (this._tries = (this._tries || 0) + 1) < 4) this._again = setTimeout(() => this.isConnected && this._load(), (res.indexing + 4) * 1300);
+        this._drawCook();
         this._updateForm?.();
         this._drawWake();
         this._status.replaceChildren();
@@ -456,13 +484,108 @@
 
     _draw() {
       const t = this._t;
-      const hits = (this._recipes || []).filter((r) => r.title.toLowerCase().includes(this._query));
+      const has = (r) => r.title.toLowerCase().includes(this._query) || (r.ingredients || []).some((i) => i.toLowerCase().includes(this._query));
+      const hits = (this._recipes || []).filter(has);
+      this._drawChips();
       this._list.replaceChildren(...hits.map((r) => h("button", { class: "tile", onclick: () => this._open(r) },
         picture(r.image, "pic"),
         h("div", { class: "cap" }, r.title,
           h("div", { class: "muted" }, [r.ready_in_min ? `${r.ready_in_min} ${t.min}` : "", r.status === "draft" ? t.draft : ""]
             .filter(Boolean).join(" · "))))));
       if (!hits.length) this._list.append(h("div", { class: "muted" }, this._query ? t.noHit : t.empty));
+      if (this._query.length > 2) this._list.append(h("button", { style: "grid-column:1/-1", onclick: () => this._whatToCook([this._search.value.trim()], true) }, t.inCatalog(this._search.value.trim())));
+    }
+
+    // Häufigste Zutaten der eigenen Rezepte zum Antippen
+    _drawChips() {
+      const count = new Map();
+      for (const r of this._recipes || []) {
+        const seen = new Set((r.ingredients || []).map((i) => i.replace(/\(.*?\)/g, "").split(",")[0].trim())
+          .filter((i) => i && !/salz|pfeffer|öl\b|wasser|zucker|pulver|gewürz|essig|natron/i.test(i)));
+        seen.forEach((i) => count.set(i, (count.get(i) || 0) + 1));
+      }
+      const top = [...count].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10);
+      this._chips.style.display = top.length ? "" : "none";
+      this._chips.replaceChildren(...top.map(([name, n]) => {
+        const on = this._query === name.toLowerCase();
+        return h("button", { "aria-pressed": String(on), onclick: () => {
+          this._search.value = on ? "" : name;
+          this._query = this._search.value.toLowerCase();
+          this._draw();
+        } }, name, " ", h("small", {}, n));
+      }));
+    }
+
+    // --- Was kann ich kochen? --------------------------------------------------
+    _drawCook() {
+      const t = this._t;
+      const soon = this._expiring || [];
+      this._cookBox.replaceChildren(h("div", { class: soon.length ? "msg warn row" : "row", style: "margin:0 0 12px;align-items:center" },
+        soon.length > 0 && h("div", { style: "flex:1 1 200px" }, h("strong", {}, t.soon), h("div", {}, soon.map((i) => `${i.name} (${t.inDays(i.days)})`).join(", "))),
+        h("button", { class: soon.length ? "main" : "", onclick: () => this._whatToCook() }, h("ha-icon", { icon: "mdi:fridge-outline", "aria-hidden": "true" }), " ", t.what2)));
+    }
+
+    async _whatToCook(chosen, now) {
+      const t = this._t;
+      const box = h("div", { "aria-live": "polite" });
+      const chips = h("div", { class: "chips" });
+      const results = h("div");
+      let stock = [];
+      const picked = new Set(chosen || (this._expiring || []).slice(0, 6).map((i) => i.name));
+      const others = new Set(chosen || []);
+      const draw = () => {
+        const all = [...stock, ...[...others].filter((n) => !stock.some((i) => i.name === n)).map((name) => ({ name, days: null }))];
+        chips.replaceChildren(...all.map((i) => h("button", { "aria-pressed": String(picked.has(i.name)), onclick: () => {
+          if (picked.has(i.name)) picked.delete(i.name);
+          else if (picked.size >= 6) { box.replaceChildren(h("div", { class: "msg warn" }, t.max6)); return; } else picked.add(i.name);
+          box.replaceChildren();
+          draw();
+        } }, i.name, i.days !== null && [" ", h("small", {}, t.inDays(i.days))])));
+      };
+      const input = h("input", { type: "text", placeholder: t.addIngr, "aria-label": t.addIngr, maxLength: 60, onkeydown: (e) => { if (e.key === "Enter") add(); } });
+      const add = () => {
+        input.value.split(/,| und | and /).map((x) => x.trim()).filter(Boolean).forEach((name) => { others.add(name); if (picked.size < 6) picked.add(name); });
+        input.value = "";
+        draw();
+      };
+      const back = () => this._whatToCook([...picked], true);
+      const search = async () => {
+        add();
+        if (!picked.size) { box.replaceChildren(h("div", { class: "msg warn" }, t.pickIngr)); return; }
+        const list = [...picked];
+        results.replaceChildren();
+        const res = await this._work(box, [go], t.finding, () => this._call("suggest_recipes", { ingredients: list }));
+        if (!res) return;
+        this._found = { key: JSON.stringify(list), res };
+        show(res);
+      };
+      const show = (res) => {
+        box.replaceChildren();
+        const row = (r, catalog) => h("div", { class: "meal hit" }, picture(r.image, ""),
+          h("button", { class: "name", onclick: () => this._open({ ...r, catalog, back }) }, r.title,
+            h("small", {}, [r.ready_in_min && `${r.ready_in_min} ${t.min}`, r.ratings > 0 && t.reviews(r.rating, r.ratings), r.official && t.official].filter(Boolean).join(" · ")),
+            h("small", {}, `${t.usesIt}: ${r.uses.join(", ")}`),
+            h("small", {}, t.missing(r.missing.length, r.missing.slice(0, 4).join(", ") + (r.missing.length > 4 ? t.more(r.missing.length - 4) : "")))));
+        results.replaceChildren(
+          h("h3", {}, t.ownHits), ...(res.own.length ? res.own.slice(0, 6).map((r) => row(r, false)) : [h("div", { class: "muted" }, t.noOwn)]),
+          h("h3", {}, t.catHits), ...(res.catalog.length ? res.catalog.map((r) => row(r, true)) : [h("div", { class: "muted" }, res.problem || t.noCat)]),
+          ...(this._features?.ai ? [h("h3", {}, t.invent), h("div", { class: "muted" }, t.inventHint), h("div", { class: "row" }, invent)] : []));
+      };
+      const invent = h("button", { onclick: async () => {
+        const made = await this._work(box, [invent, go], t.creating, () => this._call("send_recipe", { request: t.inventWish([...picked].join(", ")) }));
+        if (!made) return;
+        this._load();
+        this._open({ id: made.recipe_id, title: made.title }, made.warnings || []);
+      } }, t.invent);
+      const go = h("button", { class: "main", onclick: search }, t.findIt);
+      draw();
+      this._show(t.what2, chips, input, h("div", { class: "row", style: "margin-top:10px" }, go), box, results);
+      const old = now && this._found?.key === JSON.stringify([...picked]) && this._found.res;
+      if (old) { stock = old.stock; draw(); show(old); return; }
+      if (this._features?.pantry) {
+        try { stock = (await this._call("suggest_recipes", { stock_only: true })).stock; draw(); } catch { /* dann eben ohne Vorrat */ }
+      }
+      if (now && this._dialog.open) search();
     }
 
     // --- Hinzufügen ---------------------------------------------------------
@@ -609,8 +732,9 @@
       this._dialog.classList.remove("cook");
       const box = h("div", { "aria-live": "polite" });
       this._show(item.title, box);
-      const full = await this._work(box, [], this._t.loading, () => this._call("get_recipe", { recipe_id: item.id }));
+      const full = await this._work(box, [], this._t.loading, () => this._call("get_recipe", { recipe_id: item.id, catalog: Boolean(item.catalog) }));
       if (!full) return;
+      full.back = item.back;
       this._view(full, notes);
       if (cook && full.classic?.length) this._cook(full);
     }
@@ -629,7 +753,8 @@
       const r = full.recipe;
       const box = h("div", { "aria-live": "polite" });
       const actions = h("div", { class: "row" },
-        h("button", { onclick: () => this._planDay(full) }, t.plan),
+        full.back && h("button", { onclick: full.back }, t.back),
+        h("button", { class: full.catalog ? "main" : "", onclick: () => this._planDay(full) }, t.plan),
         this._features?.shopping_list && h("button", { onclick: () => this._shop(full) }, t.shop),
         (full.classic?.length || (!full.not_editable && !full.private && this._features?.ai)) && h("button", { class: "main", onclick: async (e) => {
           let guide = full;
@@ -649,7 +774,8 @@
         !full.not_editable && h("button", { onclick: () => this._ai(full) }, t.ai),
         !full.not_editable && this._features?.pictures && h("button", { onclick: () => this._pictures(full) }, t.pictures),
         !full.not_editable && h("button", { onclick: () => this._edit(full, r) }, t.edit),
-        h("button", { onclick: () => {
+        full.catalog && /^https:\/\//.test(full.url || "") && h("a", { class: "button", href: full.url, target: "_blank", rel: "noopener noreferrer" }, t.website),
+        !full.catalog && h("button", { onclick: () => {
           const yes = h("button", { class: "danger", onclick: async () => {
             const done = await this._work(box, [yes], t.saving, () => this._call("delete_recipe", { recipe_id: full.id }));
             if (!done) return;
@@ -692,7 +818,7 @@
         h("div", { class: "muted", style: "margin-top:8px" },
           [`${r.servings} ${r.serving_unit}`, r.ready_in_min && `${r.ready_in_min} ${t.min}`, full.status === "draft" && t.draft].filter(Boolean).join(" · ")),
         actions, box,
-        full.not_editable && h("div", { class: "msg warn" }, full.not_editable),
+        full.not_editable && h("div", { class: `msg ${full.catalog ? "" : "warn"}` }, full.not_editable),
         h("h3", {}, t.ingredients),
         r.groups.map((g) => [r.groups.length > 1 && h("h4", {}, g.name),
           h("ul", {}, g.ingredients.map((i) => h("li", {}, [i.amount, i.unit, i.name].filter(Boolean).join(" "))))]).flat().filter(Boolean),
@@ -791,9 +917,9 @@
             !start && f.start && h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "main", onclick: () => send(true) }, t.fryStart))));
         } catch (err) { box.replaceChildren(this._error(err), first()); }
       };
-      const first = () => h("button", { onclick: () => send(false) }, h("ha-icon", { icon, "aria-hidden": "true" }), " ", t.fry(f, values(f)));
+      const first = () => h("button", { onclick: () => send(false) }, h("ha-icon", { icon, "aria-hidden": "true" }), " ", f.oven ? t.instead(f, values(f)) : t.fry(f, values(f)));
       box.append(first());
-      return box;
+      return f.oven ? h("div", {}, box, h("div", { class: "muted" }, t.converted(f.oven))) : box;
     }
 
     _showGuide() {
@@ -922,7 +1048,7 @@
       });
     }
 
-    disconnectedCallback() { clearTimeout(this._tick); }
+    disconnectedCallback() { clearTimeout(this._tick); clearTimeout(this._again); }
     connectedCallback() { if (this._list) this._clock(); }
 
     // --- Einkaufsliste: erst auswählen, dann eintragen -----------------------
@@ -930,14 +1056,14 @@
       const t = this._t;
       const box = h("div", { "aria-live": "polite" });
       this._show(item.title, box);
-      const res = await this._work(box, [], t.loading, () => this._call("add_to_shopping_list", { recipe_id: item.id, dry_run: true }));
+      const res = await this._work(box, [], t.loading, () => this._call("add_to_shopping_list", { recipe_id: item.id, dry_run: true, catalog: Boolean(item.catalog) }));
       if (!res) return;
       const back = h("button", { onclick: () => this._open(item) }, t.back);
       const ticks = res.ingredients.map((i) => h("input", { type: "checkbox", checked: i.selected, onchange: () => count() }));
       const go = h("button", { class: "main", onclick: async () => {
         const selected = res.ingredients.filter((_, n) => ticks[n].checked).map((i) => i.index);
         const done = await this._work(box, [go, back, ...ticks], t.shopping,
-          () => this._call("add_to_shopping_list", { recipe_id: item.id, selected }));
+          () => this._call("add_to_shopping_list", { recipe_id: item.id, selected, catalog: Boolean(item.catalog) }));
         if (done) this._show(item.title, h("div", { class: "msg", role: "status" }, t.shopped(done.items)),
           h("div", { class: "row" }, h("button", { onclick: () => this._dialog.close() }, t.close), h("button", { onclick: () => this._open(item) }, t.open)));
       } });
