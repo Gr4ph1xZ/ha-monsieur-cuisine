@@ -37,11 +37,11 @@ def test_weighing_steps_say_so():
     r = bread()
     apply_estimate(GOOD, r)
     steps = {s.title: s.description for s in scales_only(r).steps if s.setting}
-    assert steps["Mehl einwiegen"] == "150 g Mehl abwiegen. Menge geschätzt." and steps["Tofu einwiegen"] == "200 g Tofu abwiegen."
+    assert steps["Mehl einwiegen"] == "Richtwert (geschätzt): 150 g Mehl abwiegen." and steps["Tofu einwiegen"] == "200 g Tofu abwiegen."
     assert uses(r, [s.description for s in r.steps])[0] == ["400 g Kartoffeln (geschätzt)", "150 g Mehl (geschätzt)"]
     new = adapted({"steps": [{"title": "Mehl einwiegen", "text": "150 g Mehl einwiegen.", "setting": {"weight": 150}},
                              {"title": "Kneten", "text": "Kartoffeln und Mehl kneten, Tofu und Joghurt dazu.", "setting": None}]}, r)
-    assert new.steps[0].description.endswith("Menge geschätzt.")
+    assert new.steps[0].description == "Richtwert (geschätzt): 150 g Mehl einwiegen."
 
 
 def test_shopping_note_says_so():
@@ -160,4 +160,9 @@ def test_only_real_estimates_are_marked():
         {"title": "Backen", "text": "15 Minuten bei 200 °C backen.", "setting": None}]}, base)
     text = {s.title: s.description for s in r.steps}
     assert text["Zerkleinern"] == "Kräuter hacken." and "geschätzt" not in text["Wasser einwiegen"]
-    assert text["Kartoffeln einwiegen"].endswith("Menge geschätzt.") and text["Backen"].endswith("Zeit geschätzt.")
+    assert text["Kartoffeln einwiegen"].startswith("Richtwert (geschätzt): ") and text["Backen"].endswith("Zeit ist ein Richtwert (geschätzt).")
+
+
+def test_no_invented_accessories():
+    with pytest.raises(ValueError, match="Schneidscheibe"):
+        _machine(("Kartoffeln einwiegen", "600 g Kartoffeln wiegen.", {"weight": 600}), ("Reiben", "Reibscheibe einsetzen, Kartoffeln reiben.", {"time_s": 10, "speed": 4}))
