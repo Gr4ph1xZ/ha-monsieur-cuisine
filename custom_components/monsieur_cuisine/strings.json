@@ -93,6 +93,9 @@
       },
       "own_recipes": {
         "name": "Own recipes"
+      },
+      "jobs": {
+        "name": "Recipes in progress"
       }
     },
     "todo": {
@@ -154,6 +157,10 @@
         "instruction": {
           "name": "Change",
           "description": "Changes the recipe before it is saved, for example “without peppers” or “tofu instead of minced meat”. Next to a link in “Link, text or wish” this also works without this field."
+        },
+        "background": {
+          "name": "In the background",
+          "description": "Answers at once with a job ID. Progress and errors are shown by the sensor “Recipes in progress” and in the card."
         }
       }
     },
@@ -348,6 +355,26 @@
     "wake_machine": {
       "name": "Wake the machine",
       "description": "Restarts the plug of the machine and waits until it reports. Does nothing if it is already awake."
+    },
+    "retry_job": {
+      "name": "Retry a recipe",
+      "description": "Processes a failed recipe again with the same details.",
+      "fields": {
+        "job_id": {
+          "name": "Job ID",
+          "description": "From the attribute “jobs” of the sensor “Recipes in progress”."
+        }
+      }
+    },
+    "remove_job": {
+      "name": "Remove a recipe job",
+      "description": "Removes a recipe from the list of jobs and cancels it if it is still being processed. Saved recipes stay.",
+      "fields": {
+        "job_id": {
+          "name": "Job ID",
+          "description": "From the attribute “jobs” of the sensor “Recipes in progress”."
+        }
+      }
     }
   },
   "config_subentries": {

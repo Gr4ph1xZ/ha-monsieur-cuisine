@@ -12,6 +12,7 @@ import re
 import secrets
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlparse
 
@@ -36,8 +37,13 @@ from .const import (
     ATTR_DRY_RUN,
     ATTR_RECIPE,
     ATTR_RECIPE_ID,
+    ATTR_BACKGROUND,
     ATTR_INSTRUCTION,
+    ATTR_JOB_ID,
     ATTR_REQUEST,
+    DATA_JOBS,
+    SERVICE_REMOVE_JOB,
+    SERVICE_RETRY,
     ATTR_RETURN_ERRORS,
     ATTR_SHOPPING,
     ATTR_TEXT,
@@ -71,6 +77,7 @@ from .cookidoo_fetch import cookidoo_headers_for_url
 from .cookidoo_http import ensure_cookidoo_view
 from .extras import Extras, ensure_extras
 from .appliances import move_air_fryer
+from .jobs import Jobs, ensure_jobs, set_stage
 from .manage import apply_wish, ask_version, create_classic, estimate_amounts, estimate_times, preselected, put_on_list, register_manage_services
 from .migration import CURRENT_VERSION, migrate_data
 from .coordinator import McAccountCoordinator, McCoordinator, McLiveCoordinator
@@ -108,6 +115,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.data.setdefault(DOMAIN, {})
     ensure_views(hass)
     await ensure_extras(hass)
+    await ensure_jobs(hass)
     await async_ensure_card(hass)
     return True
 
@@ -124,6 +132,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Optional(ATTR_AI_TASK): cv.entities_domain("ai_task"),
         vol.Optional(ATTR_ADD_SETTINGS): cv.boolean,
         vol.Optional(ATTR_RETURN_ERRORS, default=False): cv.boolean,
+        vol.Optional(ATTR_BACKGROUND, default=False): cv.boolean,
     }
 )
 
@@ -240,6 +249,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     }
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _register_services(hass)
+    hass.data[DOMAIN][DATA_JOBS].resume()
     return True
 
 
@@ -648,12 +658,12 @@ async def _recipe_from_wish(hass: HomeAssistant, text: str, ai_entities: list[st
     raise HomeAssistantError(error)
 
 
-async def _two_versions(hass: HomeAssistant, call: ServiceCall, recipe: Recipe) -> tuple[Recipe, Recipe | None]:
+async def _two_versions(hass: HomeAssistant, call: Any, recipe: Recipe, private: bool) -> tuple[Recipe, Recipe | None]:
     """→ (Version für die Maschine, klassische Version). Ein Fehler verhindert das Senden nie."""
     wanted = call.data.get(ATTR_ADD_SETTINGS)
     if wanted is None:
         wanted = any(e.options.get(CONF_TWO_VERSIONS, True) for e in hass.config_entries.async_entries(DOMAIN))
-    if not wanted or _is_cookidoo(call.data.get(ATTR_URL) or ""):
+    if not wanted or private:
         return recipe, None
     entities = _ai_entities(hass, call.data.get(ATTR_AI_TASK))
 
@@ -765,13 +775,22 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def send_recipe(call: ServiceCall) -> ServiceResponse:
         try:
-            return await send(call)
+            if call.data[ATTR_DRY_RUN]:
+                return await send(call)
+            jobs: Jobs = hass.data[DOMAIN][DATA_JOBS]
+            job, task = jobs.add(dict(call.data))
+            if call.data[ATTR_BACKGROUND]:
+                return {"job_id": job["id"], "title": job["title"]}
+            await asyncio.wait([task])  # läuft weiter, auch wenn der Aufrufer nicht mehr wartet
+            if task.cancelled():
+                raise HomeAssistantError("Abgebrochen")
+            return task.result()
         except HomeAssistantError as err:
             if call.data[ATTR_RETURN_ERRORS] and call.return_response:
                 return {"error": str(err)}
             raise
 
-    async def send(call: ServiceCall) -> ServiceResponse:
+    async def send(call: ServiceCall | SimpleNamespace) -> ServiceResponse:
         account = _account(hass)
         client: McClient = account["client"]
 
@@ -779,7 +798,7 @@ def _register_services(hass: HomeAssistant) -> None:
         if not url:
             before, url, after = split_link(call.data.get(ATTR_REQUEST) or "")
             # Geteilter Beitrag mit ganzer Bildunterschrift: Der Text reicht
-            if has_amounts(f"{before} {after}") and not is_swap(after):
+            if has_amounts(f"{before} {after}") and not is_swap(after) and not _is_cookidoo(url):
                 url = ""
         if url and _is_cookidoo(url) and (call.data.get(ATTR_INSTRUCTION) or find_wish(before, after)):
             raise HomeAssistantError("Cookidoo-Rezepte werden nie an eine KI geschickt, deshalb lässt sich hier kein Wunsch einarbeiten. "
@@ -794,11 +813,13 @@ def _register_services(hass: HomeAssistant) -> None:
             }
             entities = _ai_entities(hass, call.data.get(ATTR_AI_TASK))
             if _host_in(url, VIDEO_HOSTS):
+                set_stage("video")
                 recipe = await _recipe_from_video(hass, session, url, entities)
                 recipe.video_url = url
             else:
                 recipe = await _recipe_from_url(hass, session, url, headers, entities)
         elif text := call.data.get(ATTR_REQUEST):
+            set_stage("creating")
             recipe = await _recipe_from_wish(hass, text, _ai_entities(hass, call.data.get(ATTR_AI_TASK)))
         elif text := call.data.get(ATTR_TEXT):
             recipe = await _recipe_from_text(hass, text, "", _ai_entities(hass, call.data.get(ATTR_AI_TASK)))
@@ -808,17 +829,20 @@ def _register_services(hass: HomeAssistant) -> None:
             raise HomeAssistantError("Bitte 'url', 'text', 'request' oder 'recipe' angeben")
 
         if wish := call.data.get(ATTR_INSTRUCTION) or (find_wish(before, after, recipe.title) if url else ""):
+            set_stage("wish", recipe.title)
             recipe = await apply_wish(recipe, wish, _ai_entities(hass, call.data.get(ATTR_AI_TASK)), lambda *a: _ask_ai(hass, *a))
 
-        source = recipe
+        source, private = recipe, _is_cookidoo(url or "")
+        set_stage(None if private else "writing", recipe.title)
         if call.data[ATTR_DRY_RUN]:
-            recipe, classic = await _two_versions(hass, call, source)
+            recipe, classic = await _two_versions(hass, call, source, private)
             cover, pictures = None, []
         else:
             (recipe, classic), (cover, pictures) = await asyncio.gather(
-                _two_versions(hass, call, source),
+                _two_versions(hass, call, source, private),
                 _pictures_or_none(hass, source, _ai_entities(hass, call.data.get(ATTR_AI_TASK))))
         fill_times(recipe)
+        set_stage("saving")
         # Ein Foto der verlinkten Rezeptseite ist besser als ein Videobild
         if cover and not source.image_url.startswith("http"):
             recipe.image_url = f"data:image/jpeg;base64,{base64.b64encode(cover).decode()}"
@@ -904,12 +928,24 @@ def _register_services(hass: HomeAssistant) -> None:
                 response["shopping"] = await put_on_list(hass, recipe.title, await preselected(hass, response["ingredients"]))
             except (HomeAssistantError, vol.Invalid) as err:
                 recipe.warnings.append(f"Nicht auf die Einkaufsliste gesetzt: {err}")
-        hass.bus.async_fire(EVENT_RECIPE_SENT, {"recipe_id": result.get("id"), "title": recipe.title})
+        hass.bus.async_fire(EVENT_RECIPE_SENT, {"recipe_id": result.get("id"), "title": recipe.title, "warnings": recipe.warnings})
         await account["coordinator"].async_request_refresh()
         return response
 
     hass.services.async_register(DOMAIN, SERVICE_SEND_RECIPE, send_recipe, schema=SEND_SCHEMA,
                                  supports_response=SupportsResponse.OPTIONAL)
+
+    jobs: Jobs = hass.data[DOMAIN][DATA_JOBS]
+    jobs.work = lambda data: send(SimpleNamespace(data=data))
+
+    async def retry_job(call: ServiceCall) -> None:
+        jobs.retry(call.data[ATTR_JOB_ID])
+
+    async def remove_job(call: ServiceCall) -> None:
+        jobs.remove(call.data[ATTR_JOB_ID])
+
+    for name, action in ((SERVICE_RETRY, retry_job), (SERVICE_REMOVE_JOB, remove_job)):
+        hass.services.async_register(DOMAIN, name, action, schema=vol.Schema({vol.Required(ATTR_JOB_ID): cv.string}))
 
     async def refresh_pictures(recipe: Recipe, url: str) -> tuple[dict | None, list[bytes | None]]:
         if not _host_in(url, VIDEO_HOSTS):

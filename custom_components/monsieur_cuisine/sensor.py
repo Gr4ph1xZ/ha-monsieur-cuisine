@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DATA_LIVE, DOMAIN, LIVE_MODEL
+from .const import DATA_JOBS, DATA_LIVE, DOMAIN, LIVE_MODEL
 from .entity import McLiveEntity
 from .mcbridge.steps import schritt_info
 
@@ -24,7 +24,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     coordinator = daten["coordinator"]
     live = daten[DATA_LIVE]
 
-    entities: list[SensorEntity] = [McOwnRecipes(coordinator, entry.entry_id)]
+    entities: list[SensorEntity] = [McOwnRecipes(coordinator, entry.entry_id), McJobs(hass.data[DOMAIN][DATA_JOBS], entry.entry_id)]
 
     # Live-Werte nur für Geräte, deren Rahmen wir deuten können.
     for dev_id, dev in coordinator.data["devices"].items():
@@ -55,6 +55,31 @@ class McOwnRecipes(CoordinatorEntity, SensorEntity):
     @property
     def native_value(self) -> int:
         return self.coordinator.data.get("own_recipes", 0)
+
+
+class McJobs(SensorEntity):
+    """Rezepte, die gerade gelesen werden oder warten; Fehlgeschlagene stehen nur in der Liste."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "jobs"
+    _attr_icon = "mdi:progress-clock"
+    _attr_should_poll = False
+    _unrecorded_attributes = frozenset({"jobs", "done"})
+
+    def __init__(self, jobs, entry_id: str) -> None:
+        self._jobs = jobs
+        self._attr_unique_id = f"{entry_id}_jobs"
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._jobs.listen(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> int:
+        return self._jobs.active
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"jobs": self._jobs.view(), "done": self._jobs.done}
 
 
 class McLiveCookState(McLiveEntity, SensorEntity):

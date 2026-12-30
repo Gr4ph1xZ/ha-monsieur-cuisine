@@ -120,6 +120,13 @@ CARD_URL = f"/{DOMAIN}/{CARD_FILE}"
 DATA_CARD_REGISTERED = "card_registered"
 
 EVENT_RECIPE_SENT = f"{DOMAIN}_recipe_sent"
+EVENT_RECIPE_FAILED = f"{DOMAIN}_recipe_failed"
+# Rezepte in Arbeit
+DATA_JOBS = "jobs"
+ATTR_BACKGROUND = "background"  # sofort antworten, Fortschritt steht im Sensor
+ATTR_JOB_ID = "job_id"
+SERVICE_RETRY = "retry_job"
+SERVICE_REMOVE_JOB = "remove_job"
 
 # Login über den Browser-Helfer:
 # Die Empfangs-Adresse, an die der Helfer den `code` schickt.

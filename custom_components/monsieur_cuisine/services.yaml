@@ -48,6 +48,22 @@ send_recipe:
       default: false
       selector:
         boolean:
+    background:
+      default: false
+      selector:
+        boolean:
+retry_job:
+  fields:
+    job_id:
+      required: true
+      selector:
+        text:
+remove_job:
+  fields:
+    job_id:
+      required: true
+      selector:
+        text:
 list_recipes:
 get_recipe:
   fields:
