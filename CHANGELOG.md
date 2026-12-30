@@ -4,6 +4,18 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.24.0] – 2026-12-30
+### Added
+- Photos in the pantry card: take a picture of your shopping, a package or the open fridge. The AI lists the food it sees and reads printed best-before dates; you confirm before anything is added.
+- Recipes from photos: photograph a page of a book, a magazine or a handwritten note (up to six photos), with an optional wish such as “without peppers”. A picture of the dish on the page becomes the recipe picture.
+- Shelf lives can be changed: card `monsieur-cuisine-shelf-life-card`, or the cog in the pantry card. Your own values, general values (frozen, opened, cooked, how many days ahead to warn) and what was learned are in one place. Items with an estimated date are updated at once.
+- Option “Fridge camera”: any camera or image entity that looks into the fridge can be evaluated the same way.
+- Actions `read_pantry_photo`, `get_shelf_life`, `set_shelf_life`; `send_recipe` takes `photos`.
+### Changed
+- If the AI did not answer, missing dates are asked for again the next day.
+
+Photos are scaled down on your device, lose location and camera data, go only to the AI chosen in the options and are deleted after reading (after seven days at the latest if a recipe failed).
+
 ## [0.23.1] – 2026-12-30
 ### Changed
 - A machine that has switched itself off is shown as off (mode “ausgeschaltet”, cooking state `off`, speed and remaining time 0) instead of everything being unavailable. “Unavailable” now means a real connection problem.

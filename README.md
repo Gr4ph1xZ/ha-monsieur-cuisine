@@ -141,6 +141,10 @@ recipes_path: /my-dashboard/kitchen   # page with the recipe card
 
 Type “3 tomatoes” and the card suggests how long they keep; everything added to the stock list elsewhere gets a date, too. These are cautious guide values from the day you add something, so a date on the package always wins: “milk until 5.1.”. Change a date and the next suggestion follows (not for mince, fish and poultry). The to-do list must support due dates, such as Home Assistant's own local lists.
 
+With an AI that understands images, the card also takes **photos**: your shopping, a single package with its best-before date, or the open fridge. Check the list, then add it. If you have a camera in the fridge, choose it in the options. Recipes can be photographed, too, in the recipe card.
+
+Change the **shelf lives** with the cog in the card, or put `type: custom:monsieur-cuisine-shelf-life-card` on a settings page.
+
 ### Meal plan
 
 “Plan” in a recipe puts it on a day. Recipes go into the weekly planner of your Monsieur Cuisine account, so they also show up on the machine. For meals without a recipe, choose a calendar in the integration options. The card shows what is planned today, with a button to start cooking. `show: today` or `show: plan` in the card configuration shows only the plan, for example on a start page.
