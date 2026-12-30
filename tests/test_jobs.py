@@ -36,3 +36,10 @@ def test_cookidoo_is_decided_by_the_used_link():
     text = (ROOT / "__init__.py").read_text(encoding="utf-8")
     assert "_is_cookidoo(call.data.get(ATTR_URL)" not in text
     assert text.count("_two_versions(hass, call, source, private)") == 2
+
+
+def test_cookidoo_is_weighed_without_ai():
+    text = (ROOT / "__init__.py").read_text(encoding="utf-8")
+    body = text[text.index("async def _two_versions("):text.index("async def _pictures_or_none(")]
+    private = body[body.index("if private:"):body.index("entities = _ai_entities")]
+    assert "weigh_without_ai(recipe)" in private and "return recipe, None" in private and "ask" not in private

@@ -1,7 +1,7 @@
 """Rezepte, die schon Maschinenstufen mitbringen: Wiegen, Zugeben, Titel, Teigstufe, Vorheizen."""
 from mcbridge import from_schema_org
 from mcbridge.appliances import suggest
-from mcbridge.edit import add_missing_scales, name_amounts
+from mcbridge.edit import add_missing_scales, weigh_without_ai
 
 STEPS = [
     "Weizen in den Mixtopf geben, 40 Sek./Stufe 10 mahlen und mit dem Spatel nach unten schieben.",
@@ -16,8 +16,7 @@ ITEMS = ["100 g Weizenkörner", "300 g Mehl", "200 g Wasser", "&frac12; Würfel 
 
 def recipe():
     r = from_schema_org({"name": "Fladen", "recipeIngredient": ITEMS, "recipeInstructions": [{"@type": "HowToStep", "text": t} for t in STEPS]})
-    add_missing_scales(r)
-    name_amounts(r)
+    weigh_without_ai(r)
     return r
 
 
