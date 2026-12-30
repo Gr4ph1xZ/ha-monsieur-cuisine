@@ -36,9 +36,9 @@ GOOD = {"steps": [
 def test_every_gram_ingredient_is_weighed():
     new = adapted(GOOD, lasagne())
     scales = [(s.title, s.setting.weight, s.source) for s in new.steps if s.setting and s.setting.mode == "scale"]
-    assert scales == [("Linsen einwiegen", 250, 2), ("passierte Tomaten einwiegen", 500, 2), ("Streukäse einwiegen", 50, 3)]
+    assert scales == [("Linsen einwiegen", 250, 2), ("Passierte Tomaten einwiegen", 500, 2), ("Streukäse einwiegen", 50, 3)]
     titles = [s.title for s in new.steps]
-    assert titles.index("passierte Tomaten einwiegen") < titles.index("Soße kochen")
+    assert titles.index("Passierte Tomaten einwiegen") < titles.index("Soße kochen")
     assert add_missing_scales(new) == 0 and has_machine_steps(new)
 
 
