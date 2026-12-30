@@ -124,6 +124,10 @@ The same functions are available as actions: `list_recipes`, `get_recipe`, `upda
 
 If the source leaves out amounts, cooking times or oven temperatures, the AI fills them in, even if only a single one is missing. Every version it writes is checked: each ingredient must be used in a step and each cooking step needs a time. If something is missing, the AI has to correct it once. Estimates are marked "geschätzt" everywhere, so you can tell them from amounts in the source.
 
+### Air fryer
+
+Choose the entities for temperature, time and (optionally) start of your air fryer in the integration options. Steps that use an air fryer then get a button that sets it. It only starts after a second tap, so fill and insert the basket first. The Monsieur Cuisine itself cannot be started remotely: its cloud only reports the status.
+
 ### Cooking guide
 
 "Start cooking guide" shows the classic version full screen, one step at a time: picture, temperature, timers and the ingredients for that step. Swipe or tap to move on. Your position and running timers are kept on the device. The alarm sounds only while the dashboard is open.

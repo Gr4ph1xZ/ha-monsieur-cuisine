@@ -4,6 +4,18 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.18.0] – 2026-12-30
+### Added
+- **Air fryer from the recipe**: choose temperature, time and start of your air fryer in the options, then a recipe step sets it with one tap. Starting needs a second tap. Also as action `set_air_fryer`. Works with any air fryer Home Assistant can control.
+- Weighing steps with an estimated amount start with "Richtwert (geschätzt)", so it is the first thing you read on the machine. The cooking guide shows a badge.
+### Changed
+- The machine version uses the scale and the motor wherever it makes sense.
+
+## [0.17.3] – 2026-12-30
+### Fixed
+- The machine version only uses accessories the machine has (no grating disc).
+- More careful estimates for baking times, for example raw potatoes in a gratin.
+
 ## [0.17.2] – 2026-12-30
 ### Fixed
 - Only amounts and times that really are estimates are marked, including baking times in the machine version. Ingredients with their own weighing step are not listed a second time.
