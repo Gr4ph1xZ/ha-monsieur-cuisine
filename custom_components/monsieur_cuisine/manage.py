@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.util.dt import utcnow
 
 from .const import (
     ATTR_ADD_SETTINGS,
@@ -51,7 +52,7 @@ from .mcbridge.client import McApiError
 from .mcbridge.models import Recipe
 from .mcbridge.estimate import apply_estimate, apply_times, build_estimate, build_times, gaps, needs_estimate, steps_without_time, without_amount
 from .mcbridge.sources import minutes_in_steps
-from .power import restart, wait_for
+from .power import powered_off, restart, wait_for
 from .meals import get_plan, plan_meal, unplan_meal
 from .mcbridge.shopping import learn, plan, suggestions
 from .mcbridge.translator import make_title
@@ -348,20 +349,24 @@ def register_manage_services(hass: HomeAssistant, account: Any, ai_entities: Any
         live = account(hass)[DATA_LIVE]
         devices = account(hass)["coordinator"]
 
+        meter = _option(hass, CONF_MACHINE_METER)
+
         def awake() -> bool:
-            return live.online or any(d.get("iotConnectionStatus") == "CONNECT" for d in (devices.data or {}).get("devices", {}).values())
+            return not powered_off(hass, meter) and (live.online or any(d.get("iotConnectionStatus") == "CONNECT" for d in (devices.data or {}).get("devices", {}).values()))
 
         await devices.async_refresh()
         if awake():
             return {"awake": True, "restarted": False}
         if not (plug := _option(hass, CONF_MACHINE_PLUG)):
             raise HomeAssistantError("Bitte zuerst in den Einstellungen der Integration die Steckdose der Küchenmaschine wählen.")
-        await restart(hass, plug, _option(hass, CONF_MACHINE_METER), "Die Küchenmaschine")
+        await restart(hass, plug, meter, "Die Küchenmaschine")
+        started = utcnow()
 
         async def refresh(_: int) -> None:
             await devices.async_refresh()
 
-        if not await wait_for(awake, refresh):
+        # Die Cloud hält die Maschine noch eine Weile für verbunden. Sicher wach ist sie erst mit einer frischen Meldung
+        if not await wait_for(lambda: live.last_event is not None and live.last_event > started, refresh) and not awake():
             raise HomeAssistantError("Die Küchenmaschine meldet sich nicht. Steht der Schalter am Gerät auf Ein?")
         return {"awake": True, "restarted": True}
 

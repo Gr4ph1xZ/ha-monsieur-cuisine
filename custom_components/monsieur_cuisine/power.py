@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
+ON_WATT = 1          # darunter ist das Gerät ganz aus, auch wenn die Cloud es noch für verbunden hält
 BUSY_WATT = 15       # darüber arbeitet das Gerät wohl gerade
 OFF_SECONDS = 10
 WAIT_SECONDS = 100
@@ -24,6 +25,11 @@ def _watt(hass: HomeAssistant, meter: str) -> float | None:
     except ValueError:
         return None
     return value * 1000 if value is not None and state.attributes.get("unit_of_measurement") == "kW" else value
+
+
+def powered_off(hass: HomeAssistant, meter: str) -> bool:
+    """Der Strommesser weiß früher als die Cloud, dass ein Gerät aus ist. Ohne Messwert: nein."""
+    return (watt := _watt(hass, meter)) is not None and watt < ON_WATT
 
 
 async def restart(hass: HomeAssistant, plug: str, meter: str, name: str) -> None:

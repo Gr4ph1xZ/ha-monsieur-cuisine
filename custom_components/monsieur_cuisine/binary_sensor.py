@@ -4,11 +4,13 @@ from __future__ import annotations
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_state_change_event
 
-from .const import DATA_LIVE, DOMAIN, LIVE_MODEL
+from .const import CONF_MACHINE_METER, DATA_LIVE, DOMAIN, LIVE_MODEL
 from .entity import McDeviceEntity, McLiveEntity
+from .power import powered_off
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
@@ -17,7 +19,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEnt
     live = daten[DATA_LIVE]
 
     entities: list[BinarySensorEntity] = [
-        McCloudConnection(coordinator, dev_id, live if LIVE_MODEL in (dev.get("modelName") or "") else None)
+        McCloudConnection(coordinator, dev_id, live if LIVE_MODEL in (dev.get("modelName") or "") else None,
+                          entry.options.get(CONF_MACHINE_METER) or "")
         for dev_id, dev in coordinator.data["devices"].items()
     ]
     for dev_id, dev in coordinator.data["devices"].items():
@@ -37,9 +40,10 @@ class McCloudConnection(McDeviceEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, coordinator, device_id: str, live=None) -> None:
+    def __init__(self, coordinator, device_id: str, live=None, meter: str = "") -> None:
         super().__init__(coordinator, device_id)
         self._live = live
+        self._meter = meter
         self._attr_unique_id = f"{device_id}_cloud_connection"
 
     async def async_added_to_hass(self) -> None:
@@ -47,9 +51,17 @@ class McCloudConnection(McDeviceEntity, BinarySensorEntity):
         if self._live:
             # Der Live-Kanal merkt sofort, was der Abruf erst nach Minuten sieht
             self.async_on_remove(self._live.async_add_listener(self.async_write_ha_state))
+        if self._meter:
+            self.async_on_remove(async_track_state_change_event(self.hass, [self._meter], self._meter_changed))
+
+    @callback
+    def _meter_changed(self, _event) -> None:
+        self.async_write_ha_state()
 
     @property
     def is_on(self) -> bool:
+        if powered_off(self.hass, self._meter):
+            return False
         return self.device.get("iotConnectionStatus") == "CONNECT" or bool(self._live and self._live.online)
 
 
