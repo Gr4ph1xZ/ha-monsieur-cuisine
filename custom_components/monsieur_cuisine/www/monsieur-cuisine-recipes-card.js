@@ -253,8 +253,16 @@
     set hass(hass) {
       this._hass = hass;
       const lang = (hass.locale?.language || hass.language || "en").startsWith("de") ? "de" : "en";
-      this._t = TEXT[lang];
-      if (!this._list) this._build();
+      if (this._list && lang !== this._lang && !this._dialog.open) {  // Sprache kommt manchmal erst nach dem ersten Aufbau
+        this.shadowRoot.replaceChildren();
+        this._list = null;
+        this._recipes = null;
+      }
+      if (!this._list) {
+        this._lang = lang;
+        this._t = TEXT[lang];
+        this._build();
+      }
       this._drawWake();
       // Anzahl geändert (neues Rezept gesendet)? Dann Liste neu holen.
       const id = Object.keys(hass.entities || {}).find((e) => hass.entities[e].platform === "monsieur_cuisine"
