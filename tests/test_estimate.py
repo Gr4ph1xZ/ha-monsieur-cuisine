@@ -146,3 +146,18 @@ def test_steaming_needs_water_and_potatoes_low_speed():
     assert [s.title for s in r.steps][-1] == "Zerdrücken" and gaps(r, POTATO) == []
     r.steps *= 4
     assert "zu viele" in gaps(r, POTATO)[0]
+
+
+def test_only_real_estimates_are_marked():
+    base = Recipe(title="Brot", groups=[IngredientGroup("Zutaten", [Ingredient("Kartoffeln (geschätzt)", "600", "g"), Ingredient("Kräuter", "10", "g"), Ingredient("Kräuter", "10", "g")])],
+                  steps=[Step("Kochen", "Kartoffeln kochen. Etwa 20 Minuten bei mittlerer Hitze (geschätzt)."), Step("Backen", "Backen. Etwa 15 Minuten bei 200 °C (geschätzt).")])
+    r = adapted({"steps": [
+        {"title": "Kräuter einwiegen", "text": "10 g Kräuter für den Belag wiegen.", "setting": {"weight": 10}},
+        {"title": "Zerkleinern", "text": "Kräuter hacken.", "setting": {"time_s": 5, "speed": 5}},
+        {"title": "Kartoffeln einwiegen", "text": "600 g Kartoffeln wiegen.", "setting": {"weight": 600}},
+        {"title": "Wasser einwiegen", "text": "1000 g Wasser wiegen, Kocheinsatz mit Kartoffeln einsetzen.", "setting": {"weight": 1000}},
+        {"title": "Garen", "text": "Garen.", "setting": {"time_s": 1500, "temperature": 100, "speed": 1}},
+        {"title": "Backen", "text": "15 Minuten bei 200 °C backen.", "setting": None}]}, base)
+    text = {s.title: s.description for s in r.steps}
+    assert text["Zerkleinern"] == "Kräuter hacken." and "geschätzt" not in text["Wasser einwiegen"]
+    assert text["Kartoffeln einwiegen"].endswith("Menge geschätzt.") and text["Backen"].endswith("Zeit geschätzt.")
