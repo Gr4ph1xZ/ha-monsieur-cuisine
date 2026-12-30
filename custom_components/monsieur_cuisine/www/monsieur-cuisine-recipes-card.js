@@ -9,6 +9,11 @@
 
   const TEXT = {
     de: {
+      pantry: "Vorrat", pantryHint: "z. B. 3 Tomaten, Milch bis 5.1.", enter: "Eintragen", putTitle: "In den Vorrat", pantryEmpty: "Noch nichts eingetragen.", noDate: "ohne Datum", keeps: "lange haltbar",
+      guessing: "wird geschätzt …", left: (n, about) => (n < 0 && about ? "bitte prüfen" : n < -1 ? `seit ${-n} Tagen abgelaufen` : n === -1 ? "gestern abgelaufen" : n === 0 ? "heute" : n === 1 ? "morgen" : `noch ${about ? "ca. " : ""}${n} Tage`), until: "bis",
+      onPack: "Richtwert. Steht auf der Packung ein Datum, gilt das.", askAi: "Kenne ich noch nicht. Die KI schätzt nach dem Eintragen.", setLater: "Kenne ich nicht. Du kannst danach ein Datum setzen.",
+      usedUp: "Aufgebraucht", rebuy: "Aufgebraucht und nachkaufen", rebought: (x) => `„${x}“ steht auf der Einkaufsliste.`, usedNow: (x) => `„${x}“ ist raus.`, undo: "Rückgängig", cookWith: "Rezepte damit",
+      bestBefore: "Haltbar bis", added: (x) => `Eingetragen: ${x}`, moreItems: (n) => `+ ${n} weitere`, pantrySetup: "Bitte in den Einstellungen der Integration eine Vorratsliste auswählen.",
       title: "Meine Rezepte", search: "Suchen", reload: "Neu laden", empty: "Noch keine Rezepte vorhanden.",
       noHit: "Kein Rezept gefunden.", loading: "Lädt …", draft: "Entwurf", min: "Min.", close: "Schließen", back: "Zurück",
       ingredients: "Zutaten", steps: "Schritte", edit: "Bearbeiten", ai: "Mit KI ändern", del: "Löschen",
@@ -17,10 +22,10 @@
       proposal: "Diese Änderungen schlägt die KI vor", noChange: "Nichts geändert.", apply: "Übernehmen",
       retry: "Anders formulieren", save: "Speichern", saving: "Speichert …", saved: "Gespeichert.",
       sure: "Dieses Rezept wirklich löschen? Es verschwindet auch von der Maschine.", yes: "Ja, löschen",
-      cancel: "Abbrechen", name: "Titel", servings: "Portionen", prep: "Vorbereitung (Min.)", ready: "Gesamtzeit (Min.)",
+      cancel: "Abbrechen", name: "Titel", servings: "Portionen", prep: "Vorbereitung (Min.)", total: "Gesamtzeit (Min.)",
       amount: "Menge", unit: "Einheit", ingredient: "Zutat", addIng: "Zutat hinzufügen", addStep: "Schritt hinzufügen",
       remove: "Entfernen", step: "Schritt", text: "Beschreibung", kind: "Maschine", none: "Ohne Maschine",
-      cook: "Kochen/Mixen", scale: "Waage", time: "Zeit (Sek.)", temp: "Temperatur (°C)", speed: "Stufe",
+      machineStep: "Kochen/Mixen", scale: "Waage", time: "Zeit (Sek.)", temp: "Temperatur (°C)", speed: "Stufe",
       reverse: "Linkslauf", weight: "Gewicht (g)", setSpeed: "Stufe", deleted: "gelöscht.",
       adjust: "Vorschlag selbst anpassen", check: "Bitte vor dem Kochen prüfen.",
       add: "Rezept hinzufügen", addHint: "Link einfügen, gern mit Wunsch dahinter wie „ohne Paprika“ oder „Tofu statt Hack“. Oder ein Rezept hineinkopieren oder beschreiben, was du kochen möchtest …",
@@ -68,6 +73,11 @@
       noMic: "Das Mikrofon ist hier nicht verfügbar. Es braucht eine sichere Verbindung (https) oder die Home-Assistant-App und deine Erlaubnis.",
     },
     en: {
+      pantry: "Pantry", pantryHint: "e.g. 3 tomatoes, milk until 5.1.", enter: "Add", putTitle: "Add to pantry", pantryEmpty: "Nothing added yet.", noDate: "no date", keeps: "keeps for long",
+      guessing: "being estimated …", left: (n, about) => (n < 0 && about ? "please check" : n < -1 ? `expired ${-n} days ago` : n === -1 ? "expired yesterday" : n === 0 ? "today" : n === 1 ? "tomorrow" : `${about ? "about " : ""}${n} days left`), until: "until",
+      onPack: "Guide value. A date on the package takes precedence.", askAi: "I don’t know this one yet. The AI estimates it after adding.", setLater: "I don’t know this one. You can set a date afterwards.",
+      usedUp: "Used up", rebuy: "Used up, buy again", rebought: (x) => `“${x}” is on the shopping list.`, usedNow: (x) => `“${x}” removed.`, undo: "Undo", cookWith: "Recipes with it",
+      bestBefore: "Best before", added: (x) => `Added: ${x}`, moreItems: (n) => `+ ${n} more`, pantrySetup: "Please choose a pantry list in the integration’s options.",
       title: "My recipes", search: "Search", reload: "Reload", empty: "No recipes yet.",
       noHit: "No recipe found.", loading: "Loading …", draft: "Draft", min: "min", close: "Close", back: "Back",
       ingredients: "Ingredients", steps: "Steps", edit: "Edit", ai: "Change with AI", del: "Delete",
@@ -76,10 +86,10 @@
       proposal: "The AI suggests these changes", noChange: "Nothing changed.", apply: "Apply",
       retry: "Rephrase", save: "Save", saving: "Saving …", saved: "Saved.",
       sure: "Really delete this recipe? It also disappears from the machine.", yes: "Yes, delete",
-      cancel: "Cancel", name: "Title", servings: "Servings", prep: "Preparation (min)", ready: "Total time (min)",
+      cancel: "Cancel", name: "Title", servings: "Servings", prep: "Preparation (min)", total: "Total time (min)",
       amount: "Amount", unit: "Unit", ingredient: "Ingredient", addIng: "Add ingredient", addStep: "Add step",
       remove: "Remove", step: "Step", text: "Description", kind: "Machine", none: "No machine",
-      cook: "Cook/mix", scale: "Scale", time: "Time (sec)", temp: "Temperature (°C)", speed: "Speed",
+      machineStep: "Cook/mix", scale: "Scale", time: "Time (sec)", temp: "Temperature (°C)", speed: "Speed",
       reverse: "Reverse", weight: "Weight (g)", setSpeed: "speed", deleted: "deleted.",
       adjust: "Adjust suggestion myself", check: "Please check before cooking.",
       add: "Add recipe", addHint: "Paste a link, with a wish after it if you like, such as “without peppers” or “tofu instead of mince”. Or paste a recipe or describe what you would like to cook …",
@@ -147,6 +157,16 @@
     .job.failed { border-left-color: var(--error-color); }
     .job > div { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
     .job .row { flex: 0 1 auto; margin: 0; }
+    .food { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }
+    .food button { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; min-width: 0; min-height: 52px; padding: 6px 12px; text-align: left; border-left: 4px solid var(--success-color, #43a047); }
+    .food button.soon { border-left-color: var(--warning-color, #ffa600); }
+    .food button.over { border-left-color: var(--error-color); }
+    .food button.none { border-left-color: var(--divider-color); }
+    .food strong { max-width: 100%; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .food small, .guessed small { color: var(--secondary-text-color); font-size: .85rem; }
+    .guessed { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 2px 0; }
+    .put { display: flex; flex-wrap: wrap; gap: 8px; }
+    .put input { flex: 1 1 180px; width: auto; margin: 0; }
     .spin { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--divider-color); border-top-color: var(--primary-color); animation: spin 1s linear infinite; }
     .waiting .spin { animation: none; border-top-color: var(--divider-color); }
     @keyframes spin { to { transform: rotate(1turn); } }
@@ -267,6 +287,9 @@
   const picture = (url, cls) => (/^(https:\/\/|\/api\/monsieur_cuisine\/picture\/)/.test(url || "")
     ? h("img", { class: cls, src: url, alt: "", loading: "lazy" }) : h("div", { class: cls }));
 
+  let pending = null;  // Zutaten, mit denen die Rezeptkarte gleich suchen soll
+  const cooks = new Set();  // sichtbare Rezeptkarten, die suchen können
+
   class RecipesCard extends HTMLElement {
     constructor() {
       super();
@@ -370,6 +393,7 @@
         this._status.replaceChildren();
         this._draw();
         await this._loadPlan();
+        this._fromPantry();
       } catch (err) {
         this._status.replaceChildren(this._error(err));
       }
@@ -581,6 +605,14 @@
           this._draw();
         } }, name, " ", h("small", {}, n));
       }));
+    }
+
+    // Auf der Vorratskarte „Rezepte damit“ getippt, dort oder auf einer anderen Seite
+    _fromPantry() {
+      if (!pending || !this._recipes || !this._cookBox?.isConnected) return;
+      const list = pending;
+      pending = null;
+      this._whatToCook(list, true);
     }
 
     // --- Was kann ich kochen? --------------------------------------------------
@@ -1119,8 +1151,8 @@
       });
     }
 
-    disconnectedCallback() { clearTimeout(this._tick); clearTimeout(this._again); clearTimeout(this._jobTimer); }
-    connectedCallback() { if (this._list) { this._clock(); if (this._hass) this._drawJobs(true); } }
+    disconnectedCallback() { cooks.delete(this); clearTimeout(this._tick); clearTimeout(this._again); clearTimeout(this._jobTimer); }
+    connectedCallback() { if (!["plan", "today"].includes(this._config?.show)) { cooks.add(this); this._fromPantry(); } if (this._list) { this._clock(); if (this._hass) this._drawJobs(true); } }
 
     // --- Einkaufsliste: erst auswählen, dann eintragen -----------------------
     async _shop(item) {
@@ -1250,7 +1282,7 @@
               h("label", {}, t.kind, h("select", { onchange: (e) => {
                 s.setting = { none: null, scale: { weight: 0 }, cook: { time_s: 0, temperature: 0, speed: 1, reverse: false } }[e.target.value];
                 draw();
-              } }, ["none", "cook", "scale"].map((k) => h("option", { value: k, selected: k === kind }, t[k])))),
+              } }, ["none", "cook", "scale"].map((k) => h("option", { value: k, selected: k === kind }, t[k === "cook" ? "machineStep" : k])))),
               kind === "scale" && field(t.weight, s.setting, "weight", { number: [0, 5000] }),
               kind === "cook" && field(t.time, s.setting, "time_s", { number: [0, 43200] }),
               kind === "cook" && field(t.temp, s.setting, "temperature", { number: [0, 130] }),
@@ -1268,13 +1300,212 @@
       } }, t.save);
       this._show(t.edit, field(t.name, r, "title", { max: 80 }),
         h("div", { class: "fields" }, field(t.servings, r, "servings", { number: [1, 100] }),
-          field(t.prep, r, "preparation_min", { number: [0, 10000] }), field(t.ready, r, "ready_in_min", { number: [0, 10000] })),
+          field(t.prep, r, "preparation_min", { number: [0, 10000] }), field(t.total, r, "ready_in_min", { number: [0, 10000] })),
         body, box, h("div", { class: "row" }, save, h("button", { onclick: () => this._open(full) }, t.cancel)));
     }
   }
 
+  // --- Vorrat -----------------------------------------------------------------
+  const DAY = 864e5;
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const plus = (days, from) => { const d = from ? new Date(`${from}T12:00`) : new Date(); d.setDate(d.getDate() + days); return iso(d); };
+  const daysTo = (due) => Math.round((new Date(`${due}T12:00`) - new Date(`${iso(new Date())}T12:00`)) / DAY);
+
+  class PantryCard extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" });
+    }
+
+    setConfig(config) {
+      this._config = config || {};
+      if (this._grid) { this._lang = null; if (this._hass) this.hass = this._hass; }
+    }
+
+    static getStubConfig() { return {}; }
+    getCardSize() { return 4; }
+    getGridOptions() { return { columns: "full", min_columns: 6 }; }
+
+    set hass(hass) {
+      this._hass = hass;
+      const lang = (hass.locale?.language || hass.language || "en").startsWith("de") ? "de" : "en";
+      if (lang !== this._lang && !this._dialog?.open) {
+        this._lang = lang;
+        this._t = TEXT[lang];
+        this._build();
+      }
+      const id = Object.keys(hass.entities || {}).find((e) => hass.entities[e].platform === "monsieur_cuisine" && hass.entities[e].translation_key === "pantry");
+      const state = id && hass.states[id];
+      const day = new Date().getDate();
+      if (state === this._state && day === this._day) return;
+      this._state = state;
+      this._day = day;
+      this._draw();
+    }
+
+    _build() {
+      const t = this._t;
+      this._state = undefined;
+      this._day = null;
+      this._grid = h("div", { class: "food" });
+      this._note = h("div", { "aria-live": "polite" });
+      this._dialog = h("dialog", { onclose: () => { this._openAll = false; this._dialog.replaceChildren(); } });
+      const small = this._config.compact;
+      this.shadowRoot.replaceChildren(h("style", { textContent: CSS + (small ? "ha-card { padding: 12px 14px; } .head { margin-bottom: 8px; }" : "") }),
+        h("ha-card", {},
+          h("div", { class: "head" }, h("h2", { style: small ? "font-size:1rem" : "" }, this._config.title || t.pantry),
+            small && h("button", { onclick: () => this._show(t.putTitle, this._form(true)) }, `+ ${t.enter}`)),
+          small ? "" : this._form(),
+          this._note, this._grid),
+        this._dialog);
+    }
+
+    _error(err) { return h("div", { class: "msg error", role: "alert" }, err?.message || String(err)); }
+
+    _show(title, ...body) {
+      this._dialog.replaceChildren(h("div", { class: "head" }, h("h2", {}, title),
+        h("button", { class: "icon", title: this._t.close, "aria-label": this._t.close, onclick: () => this._dialog.close() }, "✕")), ...body);
+      if (!this._dialog.open) this._dialog.showModal();
+    }
+
+    async _call(domain, service, data, response) {
+      return (await this._hass.callWS({ type: "call_service", domain, service, service_data: data, ...(response ? { return_response: true } : {}) })).response;
+    }
+
+    _date(due) { return new Date(`${due}T12:00`).toLocaleDateString(this._lang, { weekday: "short", day: "numeric", month: "numeric" }); }
+
+    // Eingabe mit Vorschlag, wie lange es hält, schon beim Tippen
+    _form(inDialog) {
+      const t = this._t;
+      const hint = h("div", { class: "guessed", "aria-live": "polite" });
+      const box = h("div", { "aria-live": "polite" });
+      let timer, run = 0, own = {}, last = [];
+      const shown = () => last.map((i) => (own[i.name] ? { ...i, due: own[i.name], estimated: false, known: true, long: false } : i));
+      const paint = () => {
+        const items = shown();
+        hint.replaceChildren(...items.map((i) => h("div", {}, h("strong", {}, i.name), " ",
+          i.due ? h("span", {}, `${t.left(daysTo(i.due), i.estimated)} (${t.until} ${this._date(i.due)}) `,
+            ...[-1, 1].map((n) => h("button", { class: "icon", style: "min-height:44px;margin:0 2px", "aria-label": `${i.name}: ${n > 0 ? "+" : "−"}1`, onclick: () => { own[i.name] = plus(n, i.due); paint(); } }, n > 0 ? "+1" : "−1")))
+            : h("small", {}, i.long ? t.keeps : i.ask ? t.askAi : t.setLater))),
+          ...(items.some((i) => i.estimated) ? [h("small", { style: "flex-basis:100%" }, t.onPack)] : []));
+      };
+      const look = async () => {
+        const text = input.value.trim(), mine = ++run;
+        if (text.length < 2) { last = []; paint(); return; }
+        try {
+          const res = await this._call("monsieur_cuisine", "add_to_pantry", { items: text, dry_run: true }, true);
+          if (mine === run) { last = res.items; paint(); }
+        } catch { /* Vorschau ist nur eine Hilfe */ }
+      };
+      const save = async () => {
+        const text = input.value.trim();
+        if (text.length < 2) { input.focus(); return; }
+        clearTimeout(timer);
+        run++;
+        go.disabled = true;
+        box.replaceChildren();
+        try {
+          // selbst verschobene Tage als festes Datum mitgeben
+          const mine = Object.keys(own).length > 0;
+          const res = await this._call("monsieur_cuisine", "add_to_pantry", { items: mine ? shown().map((i) => (own[i.name] || (i.due && !i.estimated) ? `${i.name} ${i.due}` : i.name)).join("\n") : text }, true);
+          if (inDialog) box.replaceChildren(h("div", { class: "msg", role: "status" }, t.added(res.items.map((i) => i.name).join(", "))));
+          input.value = "";
+          own = {};
+          last = [];
+          paint();
+          input.focus();
+        } catch (err) {
+          box.replaceChildren(this._error(err));
+        } finally {
+          go.disabled = false;
+        }
+      };
+      const input = h("input", { type: "text", placeholder: t.pantryHint, "aria-label": t.putTitle, maxLength: 500, autocomplete: "off",
+        oninput: () => { own = {}; clearTimeout(timer); timer = setTimeout(look, 250); }, onkeydown: (e) => { if (e.key === "Enter") save(); } });
+      const go = h("button", { class: "main", onclick: save }, t.enter);
+      if (inDialog) setTimeout(() => input.focus(), 50);
+      return h("div", { style: inDialog ? "" : "margin-bottom:14px" }, h("div", { class: "put" }, input, go), hint, box);
+    }
+
+    _items() { return this._state?.attributes?.items || []; }
+
+    _tile(i) {
+      const t = this._t;
+      const n = i.due ? daysTo(i.due) : null;
+      return h("button", { class: n === null ? "none" : n < 0 ? "over" : n <= 3 ? "soon" : "", onclick: () => this._edit(i) }, h("strong", {}, i.name),
+        h("small", {}, n === null ? (i.guessing ? t.guessing : i.long ? t.keeps : t.noDate) : t.left(n, i.estimated)));
+    }
+
+    _draw() {
+      const t = this._t;
+      const items = this._items();
+      const max = this._config.max || Infinity;
+      const cut = items.length > max ? items.slice(0, max - 1) : items;
+      if (!this._state?.attributes?.list) { this._grid.replaceChildren(h("div", { class: "muted" }, t.pantrySetup)); return; }
+      this._grid.replaceChildren(...(items.length ? cut.map((i) => this._tile(i)) : [h("div", { class: "muted" }, t.pantryEmpty)]),
+        ...(cut.length < items.length ? [h("button", { class: "none", onclick: () => this._all() }, t.moreItems(items.length - cut.length))] : []));
+      if (this._openAll) this._all();
+    }
+
+    _all() {
+      this._openAll = true;
+      this._show(this._t.pantry, h("div", { class: "food" }, this._items().map((i) => this._tile(i))));
+    }
+
+    _edit(i) {
+      const t = this._t;
+      this._openAll = false;
+      const { list, shopping_list: shop } = this._state.attributes;
+      const box = h("div", { "aria-live": "polite" });
+      const act = async (...calls) => {
+        try {
+          for (const [service, data] of calls) await this._call("todo", service, data);
+          return true;
+        } catch (err) { box.replaceChildren(this._error(err)); return false; }
+      };
+      const set = async (due) => { if (await act(["update_item", { entity_id: list, item: i.uid, due_date: due }])) this._dialog.close(); };
+      const gone = async (buy) => {
+        const done = [["update_item", { entity_id: list, item: i.uid, status: "completed" }]];
+        if (buy) done.unshift(["add_item", { entity_id: shop, item: i.name.replace(/^\d+([.,]\d+)?\s*(x|kg|g|ml|l)?\s+/i, "") }]);
+        if (!await act(...done)) return;
+        this._dialog.close();
+        this._tell(buy ? t.rebought(i.name) : t.usedNow(i.name), () => this._call("todo", "update_item", { entity_id: list, item: i.uid, status: "needs_action" }));
+      };
+      const date = h("input", { type: "date", value: i.due || "", "aria-label": t.bestBefore, onchange: (e) => { if (e.target.value) set(e.target.value); } });
+      this._show(i.name,
+        h("p", { style: "margin:0 0 12px" }, i.due ? `${t.left(daysTo(i.due), i.estimated)} (${t.until} ${this._date(i.due)})` : i.long ? t.keeps : t.noDate),
+        i.estimated && h("div", { class: "muted" }, t.onPack),
+        h("h3", {}, t.bestBefore),
+        h("div", { class: "days" }, [2, 4, 7, 14].map((n) => h("button", { onclick: () => set(plus(n)) }, t.left(n))), date),
+        box,
+        h("div", { class: "row" }, h("button", { class: "main", onclick: () => gone(false) }, t.usedUp),
+          shop && h("button", { onclick: () => gone(true) }, t.rebuy),
+          (this._config.recipes_path || cooks.size > 0) && (!i.due || daysTo(i.due) >= 0) && h("button", { onclick: () => this._cook(i.name) }, t.cookWith)));
+    }
+
+    _tell(text, undo) {
+      clearTimeout(this._quiet);
+      this._note.replaceChildren(...(text ? [h("div", { class: "msg row", style: "margin:0 0 10px;align-items:center" }, h("span", { style: "flex:1" }, text),
+        undo && h("button", { onclick: async () => { try { await undo(); this._tell(""); } catch (err) { this._note.replaceChildren(this._error(err)); } } }, this._t.undo))] : []));
+      if (text) this._quiet = setTimeout(() => this._note.replaceChildren(), 9000);
+    }
+
+    _cook(name) {
+      this._dialog.close();
+      pending = [name];
+      const card = [...cooks][0];
+      if (card) card._fromPantry(); else {
+        history.pushState(null, "", this._config.recipes_path);
+        dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      }
+    }
+  }
+
   customElements.define(TAG, RecipesCard);
+  customElements.define("monsieur-cuisine-pantry-card", PantryCard);
   window.customCards = window.customCards || [];
   window.customCards.push({ type: TAG, name: "Monsieur Cuisine: Meine Rezepte",
     description: "Rezepte hinzufügen (Link, Text oder Sprache), ansehen, bearbeiten, per KI ändern und löschen." });
+  window.customCards.push({ type: "monsieur-cuisine-pantry-card", name: "Monsieur Cuisine: Vorrat",
+    description: "Lebensmittel mit Ablaufdatum. Wie lange etwas hält, wird vorgeschlagen." });
 })();
