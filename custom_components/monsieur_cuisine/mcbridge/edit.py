@@ -307,6 +307,20 @@ def _grams(i: Ingredient) -> int:
         return 0
 
 
+ESTIMATED = "geschätzt"
+
+
+def mark_estimates(r: Recipe) -> None:
+    """Auch der Wiegeschritt auf der Maschine sagt, dass die Menge nur geschätzt ist."""
+    words = [w for g in r.groups for i in g.ingredients if ESTIMATED in i.name and (w := _keyword(i.name))]
+    for s in r.steps:
+        text = f"{s.title} {s.description}"
+        if s.setting and s.setting.mode == "scale" and ESTIMATED not in text and any(w in _plain(text) for w in words):
+            joined = f"{s.description or s.title} Menge {ESTIMATED}."
+            if len(joined) <= MAX_DESCRIPTION:
+                s.description = joined
+
+
 def _plain(text: str) -> str:
     """Klein und ohne Umlaute: Quellen schreiben auch "Streukase"."""
     return text.lower().translate(str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"}))
@@ -358,7 +372,7 @@ def name_amounts(r: Recipe) -> None:
     for s, items in zip(r.steps, needed, strict=True):
         text = f"{s.title} {s.description}"
         low = _plain(text)
-        missing = [i for i in items if (i.amount and not re.search(rf"(?<!\d){re.escape(str(i.amount))}(?!\d)", text)) or _keyword(i.name) not in low]
+        missing = [i for i in items if (i.amount and not re.search(rf"(?<!\d){re.escape(str(i.amount)).replace(chr(92) + ".", "[.,]")}(?!\d)", text)) or _keyword(i.name) not in low]
         if missing and not (s.setting and s.setting.mode == "scale"):
             extra = f"Zutaten: {', '.join(_need(i) for i in missing)}."
             joined = f"{s.description or s.title} {extra}"
@@ -450,6 +464,7 @@ def adapted(answer: Any, base: Recipe) -> Recipe:
         hot = hot or m.temperature > _HOT
     add_missing_scales(new)
     name_amounts(new)
+    mark_estimates(new)
     if not any(s.setting for s in new.steps):
         raise ValueError("Es wird weder die Waage noch eine Stufe benutzt")
     new.warnings.append("Stufen und Zeiten hat eine KI geschätzt – beim ersten Mal bitte dabeibleiben und nachsehen.")
@@ -474,6 +489,7 @@ def scales_only(base: Recipe) -> Recipe:
     new.warnings = []
     add_missing_scales(new)
     name_amounts(new)
+    mark_estimates(new)
     return new
 
 

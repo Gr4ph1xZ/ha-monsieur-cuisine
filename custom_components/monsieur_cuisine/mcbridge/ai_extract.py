@@ -242,7 +242,7 @@ def parse_answer(answer: Any, text: str, image: str = "", missing_steps: bool = 
     if dropped := [x for x in ingredients if x not in kept]:
         warnings.append("Nicht auf der Seite gefunden und weggelassen: " + ", ".join(dropped))
     if not any(_numbers(x) for x in kept):
-        warnings.append("In der Quelle stehen keine Mengen. Im Rezept kannst du sie über „KI“ schätzen lassen, zum Beispiel mit „Mengen für 2 Personen ergänzen“.")
+        warnings.append("In der Quelle stehen keine Mengen. Im Rezept kannst du sie über „Zweite Version erstellen“ schätzen lassen.")
     result: dict[str, Any] = {
         "name": str(data.get("name") or "Rezept"),
         "image": image,
