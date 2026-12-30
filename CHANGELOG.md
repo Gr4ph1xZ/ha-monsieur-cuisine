@@ -4,6 +4,12 @@ All notable changes to this integration. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unofficial – not
 affiliated with Lidl, SilverCrest or Tecpal.
 
+## [0.19.1] – 2026-12-30
+### Fixed
+- The connection sensor and "Wake the machine" use the power meter: below 1 W the machine is off, even while the cloud still reports it as connected.
+- The recipe card switches completely to the language of Home Assistant if it is loaded late.
+- Planner events of own recipes no longer contain a broken link.
+
 ## [0.19.0] – 2026-12-30
 ### Added
 - **Meal plan**: plan a recipe for a day with two taps. It goes into the weekly planner of your account, so the machine shows it too. The card shows what is planned today and in the next days. Meals without a recipe go into a calendar of your choice. Actions: `get_meal_plan`, `plan_meal`, `unplan_meal`.
