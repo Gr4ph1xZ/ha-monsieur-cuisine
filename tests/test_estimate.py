@@ -114,3 +114,35 @@ def test_total_time_counts_text_and_machine_once():
     r.steps = [Step("Kochen", "10 Minuten kochen.", MachineSetting(time_s=600, temperature=100, speed=1)),
                Step("Rühren", "Rühren.", MachineSetting(time_s=300, temperature=0, speed=1)), Step("Backen", "20–25 Minuten backen.")]
     assert minutes_in_steps(r) == 40
+
+
+def test_basics_are_added_where_they_belong():
+    r = bread()
+    r.groups[0].ingredients = [Ingredient("Mehl"), Ingredient("Salz")]
+    basics = [{"name": "Öl", "amount": 2, "unit": "EL", "step": 2}, {"name": "Salz", "amount": 1, "unit": "TL", "step": 1},
+              {"name": "Rum", "amount": 2, "unit": "EL", "step": 1}, {"name": "Wasser", "amount": 50, "unit": "ml", "step": 9}]
+    apply_estimate({"amounts": [{"nr": 1, "amount": 200, "unit": "g"}], "basics": basics}, r)
+    assert [i.name for i in r.groups[0].ingredients] == ["Mehl (geschätzt)", "Salz", "Öl (geschätzt)"]
+    assert r.steps[1].description == "Mit Tofu und Joghurt belegen. Dazu 2 EL Öl (geschätzt)."
+
+
+POTATO = Recipe(title="Püree", groups=[IngredientGroup("Zutaten", [Ingredient("Kartoffeln", "600", "g")])], steps=[Step("Kochen", "Kartoffeln garen und zerdrücken.")])
+
+
+def _machine(*steps):
+    return adapted({"steps": [{"title": t, "text": x, "setting": s} for t, x, s in steps]}, POTATO)
+
+
+def test_steaming_needs_water_and_potatoes_low_speed():
+    weigh = ("Kartoffeln einwiegen", "600 g Kartoffeln in den Kocheinsatz wiegen.", {"weight": 600})
+    water = ("Wasser einwiegen", "1000 g Wasser einwiegen.", {"weight": 1000})
+    cook = ("Garen", "Im Kocheinsatz garen.", {"time_s": 1500, "temperature": 100, "speed": 1})
+    pour = ("Abgießen", "Wasser abgießen, Kartoffeln in den Mixbehälter geben.", None)
+    with pytest.raises(ValueError, match="Wasser"):
+        _machine(weigh, cook)
+    with pytest.raises(ValueError, match="kleistrig"):
+        _machine(weigh, water, cook, pour, ("Zerdrücken", "Kartoffeln zerdrücken.", {"time_s": 10, "speed": 8}))
+    r = _machine(weigh, water, cook, pour, ("Zerdrücken", "Kartoffeln zerdrücken.", {"time_s": 10, "speed": 3}), ("Messbecher entfernen", "Messbecher entfernen.", None))
+    assert [s.title for s in r.steps][-1] == "Zerdrücken" and gaps(r, POTATO) == []
+    r.steps *= 4
+    assert "zu viele" in gaps(r, POTATO)[0]
