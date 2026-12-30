@@ -85,11 +85,11 @@ from .mcbridge.ai_extract import (
     parse_answer,
     parse_idea,
 )
-from .mcbridge.edit import add_missing_scales, has_machine_steps, scales_only
+from .mcbridge.edit import add_missing_scales, has_machine_steps, name_amounts, scales_only
 from .mcbridge.article import find_linked_recipe, recipe_links, same_dish
 from .mcbridge.client import JwtAuth, McApiError, McClient
 from .mcbridge.models import Recipe
-from .mcbridge.pictures import build_best, build_pick, crops, landscape, parse_best, parse_pick, sheets, small
+from .mcbridge.pictures import build_best, build_check, build_pick, crops, landscape, parse_best, parse_check, parse_pick, sheets, small
 from .mcbridge.sources import fill_times, looks_merged
 
 _LOGGER = logging.getLogger(__name__)
@@ -567,6 +567,22 @@ def _keep_video(hass: HomeAssistant, recipe_id: int, url: str) -> None:
     hass.async_create_background_task(save(), f"{DOMAIN} video {recipe_id}")
 
 
+async def _only_fitting(hass: HomeAssistant, ai_entities: list[str], pictures: list[bytes | None], steps: list[str]) -> list[bytes | None]:
+    """Zweiter Blick: Nur Bilder behalten, die ihren Schritt wirklich zeigen. Im Zweifel lieber keins."""
+    used = [n for n, p in enumerate(pictures) if p]
+    if not used:
+        return pictures
+    try:
+        pages = await hass.async_add_executor_job(sheets, [pictures[n] for n in used])
+        good = await _look(hass, pages, ai_entities, "Schrittbilder prüfen", build_check([steps[n] for n in used]),
+                           lambda answer: parse_check(answer, len(used)))
+    except (HomeAssistantError, OSError, ValueError) as err:
+        _LOGGER.debug("MC: Schrittbilder nicht geprüft: %s", err)
+        good = set()
+    keep = {used[n - 1] for n in good}
+    return [p if n in keep else None for n, p in enumerate(pictures)]
+
+
 async def _video_pictures(hass: HomeAssistant, url: str, recipe: Recipe, ai_entities: list[str]) -> tuple[bytes | None, list[bytes | None]]:
     """Aus dem Video das beste Rezeptbild und passende Schrittbilder wählen lassen."""
     if not _seeing(hass, ai_entities):
@@ -593,6 +609,7 @@ async def _video_pictures(hass: HomeAssistant, url: str, recipe: Recipe, ai_enti
         return parts, sheets(parts) if len(parts) > 1 else [], [small(stills[n - 1]) if n else None for n in chosen]
 
     parts, pages, pictures = await hass.async_add_executor_job(cut)
+    pictures = await _only_fitting(hass, ai_entities, pictures, steps)
     best = min(2, len(parts))  # erstes Bild, mittlerer Ausschnitt
     if pages:
         try:
@@ -640,6 +657,7 @@ async def _two_versions(hass: HomeAssistant, call: ServiceCall, recipe: Recipe) 
 
     if has_machine_steps(recipe):
         add_missing_scales(recipe)
+        name_amounts(recipe)
         try:
             return recipe, await create_classic(recipe, entities, ask) if entities else None
         except HomeAssistantError as err:
